@@ -147,6 +147,7 @@ final class ArticlePageController: UIViewController, WKNavigationDelegate {
     private var style: ReaderStyle
     private let onFullText: (Article) -> Void
     private var renderedHTML: String?
+    private var pendingScrollFraction: CGFloat?
     private var webView: WKWebView!
 
     init(entry: ReaderEntry, style: ReaderStyle, onFullText: @escaping (Article) -> Void) {
@@ -185,8 +186,25 @@ final class ArticlePageController: UIViewController, WKNavigationDelegate {
         guard isViewLoaded, article.isAlive else { return }
         let html = ArticleRenderer.html(for: article, style: style)
         guard html != renderedHTML else { return }
+        if renderedHTML != nil {
+            let maxOffset = max(0, webView.scrollView.contentSize.height - webView.scrollView.bounds.height)
+            let y = webView.scrollView.contentOffset.y
+            pendingScrollFraction = maxOffset > 20 && y > 0 ? min(1, max(0, y / maxOffset)) : nil
+        }
         renderedHTML = html
         webView.loadHTMLString(html, baseURL: article.link)
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard let fraction = pendingScrollFraction else { return }
+        pendingScrollFraction = nil
+        DispatchQueue.main.async { [weak webView] in
+            guard let scrollView = webView?.scrollView else { return }
+            scrollView.layoutIfNeeded()
+            let maxOffset = max(0, scrollView.contentSize.height - scrollView.bounds.height)
+            guard maxOffset > 0 else { return }
+            scrollView.setContentOffset(CGPoint(x: 0, y: maxOffset * fraction), animated: false)
+        }
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {

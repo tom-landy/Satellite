@@ -1,6 +1,8 @@
 # Satellite
 
-By Warhound. Orbit's sibling: a feed reader for iPhone. SwiftUI and SwiftData, iOS 17+, needs Xcode 16 or later.
+By Warhound. Orbit's sibling: a feed reader for iPhone. SwiftUI and SwiftData, iOS 17+, needs Xcode 16 or later (Xcode 26+ for App Store Connect / TestFlight).
+
+This repository (`tom-landy/Satellite`, built from the `review/hardening-fixes` core branch and tracked on `claude/focused-volta-9s1swz`) is the active core codebase for Satellite, deployed automatically to TestFlight via Xcode Cloud.
 
 Screenshots appear in `docs/screenshots` after running Actions → iOS build → Run workflow with screenshots ticked.
 
@@ -10,40 +12,45 @@ Screenshots appear in `docs/screenshots` after running Actions → iOS build →
   Yesterday or This Week (the last 7 days): tap the title in the top bar to switch. Each view
   holds every article from that period, newest first, read or not, and opens at the first unread
   one. "3 to go" counts the unread articles after the one on screen.
-- The list button shows the same view one line per article (read ones dimmed): tap to jump,
-  swipe to mark read or unread, or save. Mark All as Read in the list clears the current view;
-  Settings → Mark All as Read clears everything.
+- The list button shows the same view one line per article (read ones dimmed) with built-in
+  search: tap to jump, swipe to mark read or unread, or save. Mark All as Read in the list clears
+  the current view; Settings → Mark All as Read clears everything.
 - New articles found while you read go straight after the one on screen. Back after half an
   hour or more (or on a new day), you start a fresh run from the first unread article.
-- Add a site by pasting its address: Satellite finds the feed (RSS, Atom, RSS 1.0 or JSON Feed),
-  filtering out WordPress comments and REST API endpoints. Import and export OPML.
+- Start in seconds with curated starter feeds (News, Tech & Apple, Developers, Science & Ideas,
+  Comics & Fun) — one tap to follow from Sources → Browse Feeds or the empty screen. Or paste any
+  site's address and Satellite finds the feed (RSS, Atom, RSS 1.0 or JSON Feed), filtering out
+  WordPress comments and REST API endpoints. Import and export OPML.
 - Feeds that only carry a summary: tap the page icon, or turn on Always Load Full Article for the
   source. Satellite fetches the HTML (capped and Content-Type checked) and keeps the text, using
-  Mozilla's Readability on the phone with page scripts, iframes and remote assets blocked. No server.
-- Save articles to read again (kept even if you unfollow the source, and re-attached if you
-  follow it again). Share, or open in Safari.
+  Mozilla's Readability on the phone with page scripts, iframes and remote assets blocked.
+  YouTube and Vimeo embeds turn into clean clickable video cards. No server.
+- Save articles to read again (searchable, kept even if you unfollow the source, and re-attached if
+  you follow it again). Share, or open in Safari.
 - Checks feeds when opened (if it's been 15 minutes), when you pull down in Sources, and in the
   background (saving progress incrementally). Unchanged feeds cost almost nothing: requests carry
   ETag and Last-Modified.
+- Cached site favicons (`apple-touch-icon` / `favicon.ico` fallback) for smooth scrolling.
 - Orbit's ten colour themes and appearance choice, with matching app icons; San Francisco or
-  New York for article text, at eight sizes on top of the iOS text size.
+  New York for article text, at eight sizes on top of the iOS text size (keeping your scroll
+  position when you change them).
 
 The mark is a dish made from Orbit's own ring: the half opposite Orbit's gap, with the feed dot
 exactly where Orbit's satellite sits. All ten themes: `design/icon-themes.png`. The options that
 were considered are in `design/logo-options/`.
 
-Not built yet: a share extension ("Follow in Satellite" from Safari), search, folders, Spotlight, iPad layout tuning.
+Not built yet: a share extension ("Follow in Satellite" from Safari), folders, Spotlight, iPad layout tuning.
 
 ## Run on your Mac
 
-    git clone -b claude/focused-volta-9s1swz https://github.com/tom-landy/Satellite.git
+    git clone https://github.com/tom-landy/Satellite.git
     cd Satellite
     open Satellite.xcodeproj
 
 Pick an iPhone simulator in the toolbar and press Cmd+R. To see the app full of sample articles,
 Product → Scheme → Edit Scheme → Run → Arguments, and add `-demo`.
 
-Running on your iPhone and TestFlight: [docs/DEPLOYING.md](docs/DEPLOYING.md). The bundle ID is
+Running on your iPhone and TestFlight (via Xcode Cloud or GitHub Actions): [docs/DEPLOYING.md](docs/DEPLOYING.md). The bundle ID is
 `com.warhound.satellite`, set once as `SATELLITE_BUNDLE_ID` in the project's build settings.
 
 ## Layout
@@ -56,10 +63,10 @@ Running on your iPhone and TestFlight: [docs/DEPLOYING.md](docs/DEPLOYING.md). T
       Models/                Source, Article (SwiftData)
       Services/              refresh and merge, the reading run, full-text extraction
       Reader/                the swipe pager, article pages and how they're rendered
-      Views/                 sources, add, import, settings, welcome, themes and logo
+      Views/                 sources, curated starter feeds, add, import, settings, welcome, themes and logo
       DemoData.swift         sample articles for screenshots (-demo)
     Satellite-Info.plist     background refresh, OPML file type
-    ci_scripts/              Xcode Cloud hooks (runs FeedKit tests before archiving)
+    ci_scripts/              Xcode Cloud hooks (FeedKit tests pre-build; TestFlight release notes post-archive)
     design/                  logo template, theme colours, icon renderer
     tools/feedtest/          offline parser tests with fixtures
     tools/feedcheck/         parser and discovery against real feeds
@@ -77,8 +84,10 @@ The Xcode project uses a synchronised folder, so any file added under `Satellite
 automatically with no project-file edits.
 
 Version: shown in Settings → About. Run `tools/bump-version.sh` before committing an update
-(0.1 → 0.2, build number in step).
+(0.2 → 0.3, build number in step).
 
+Xcode Cloud runs `ci_scripts/ci_post_clone.sh` (FeedKit tests), archives for TestFlight, and
+generates "What to Test" release notes via `ci_scripts/ci_post_xcodebuild.sh`.
 `.github/workflows/ios.yml` runs the feed tests and builds for the simulator on every push.
 Running it by hand can also take screenshots and commit them to `docs/screenshots`.
-`.github/workflows/testflight.yml` archives, signs and uploads to TestFlight (run by hand).
+`.github/workflows/testflight.yml` provides a manual GitHub Actions fallback for TestFlight.

@@ -55,6 +55,7 @@ struct RootView: View {
                 case .settings: SettingsView()
                 case .addSource: AddSourceView()
                 case .importFeeds: ImportView()
+                case .discover: CuratedFeedsView(inSheet: true)
                 }
             }
             .sheet(item: $importFile) { ImportView(file: $0.url) }

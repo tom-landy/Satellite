@@ -22,6 +22,11 @@ struct SourcesView: View {
                         Label("Saved", systemImage: "bookmark")
                             .badge(saved.count)
                     }
+                    NavigationLink {
+                        CuratedFeedsView()
+                    } label: {
+                        Label("Browse Feeds", systemImage: "newspaper")
+                    }
                 }
                 Section {
                     ForEach(sources) { source in
@@ -210,15 +215,28 @@ struct SavedView: View {
     @Query(filter: #Predicate<Article> { $0.savedAt != nil }, sort: [SortDescriptor(\Article.savedAt, order: .reverse)])
     private var saved: [Article]
     @State private var opened: Int?
+    @State private var searchText = ""
+
+    private var filteredSaved: [Article] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return saved }
+        return saved.filter { article in
+            article.title.localizedCaseInsensitiveContains(query)
+                || (article.source?.title.localizedCaseInsensitiveContains(query) ?? false)
+                || article.author.localizedCaseInsensitiveContains(query)
+        }
+    }
 
     var body: some View {
         Group {
             if saved.isEmpty {
                 ContentUnavailableView("Nothing Saved", systemImage: "bookmark",
                                        description: Text("Tap the bookmark under an article to keep it here."))
+            } else if filteredSaved.isEmpty {
+                ContentUnavailableView.search(text: searchText)
             } else {
                 List {
-                    ForEach(Array(saved.enumerated()), id: \.element.key) { i, article in
+                    ForEach(Array(filteredSaved.enumerated()), id: \.element.key) { i, article in
                         Button { opened = i } label: {
                             HStack(alignment: .top, spacing: 12) {
                                 SourceIcon(source: article.source, size: 28)
@@ -245,8 +263,9 @@ struct SavedView: View {
         }
         .navigationTitle("Saved")
         .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $searchText, prompt: "Search saved")
         .fullScreenCover(item: Binding(get: { opened.map { OpenedIndex(value: $0) } }, set: { opened = $0?.value })) { item in
-            StaticReaderView(articles: saved, start: item.value)
+            StaticReaderView(articles: filteredSaved, start: item.value)
         }
     }
 }

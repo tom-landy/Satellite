@@ -84,6 +84,15 @@ enum ArticleRenderer {
         """
     }
 
+    private static let iframePattern = try! NSRegularExpression(
+        pattern: "<iframe\\b[^>]*>[\\s\\S]*?</iframe>|<iframe\\b[^>]*>", options: .caseInsensitive)
+    private static let iframeSrcPattern = try! NSRegularExpression(
+        pattern: "\\ssrc\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"'>]+))", options: .caseInsensitive)
+    private static let youtubeEmbedPattern = try! NSRegularExpression(
+        pattern: "(?:youtube\\.com|youtube-nocookie\\.com)/embed/([A-Za-z0-9_-]{11})", options: .caseInsensitive)
+    private static let vimeoEmbedPattern = try! NSRegularExpression(
+        pattern: "player\\.vimeo\\.com/video/([0-9]+)", options: .caseInsensitive)
+
     private static let stripPatterns: [NSRegularExpression] = [
         "<script\\b[\\s\\S]*?</script>",
         "<style\\b[\\s\\S]*?</style>",
@@ -113,9 +122,56 @@ enum ArticleRenderer {
         return body.contains(name)
     }
 
+    /// Replaces YouTube and Vimeo iframes with clickable cards before remaining iframes are stripped.
+    private static func replaceVideoEmbeds(in html: String) -> String {
+        let ns = html as NSString
+        let matches = iframePattern.matches(in: html, range: NSRange(location: 0, length: ns.length))
+        guard !matches.isEmpty else { return html }
+        var out = ""
+        var last = 0
+        for match in matches {
+            out += ns.substring(with: NSRange(location: last, length: match.range.location - last))
+            let tag = ns.substring(with: match.range)
+            if let card = videoCard(forIframe: tag) {
+                out += card
+            }
+            last = match.range.location + match.range.length
+        }
+        out += ns.substring(from: last)
+        return out
+    }
+
+    private static func videoCard(forIframe tag: String) -> String? {
+        let ns = tag as NSString
+        let range = NSRange(location: 0, length: ns.length)
+        guard let srcMatch = iframeSrcPattern.firstMatch(in: tag, range: range) else { return nil }
+        var src = ""
+        for group in 1...3 where srcMatch.range(at: group).location != NSNotFound {
+            src = ns.substring(with: srcMatch.range(at: group)).decodingHTMLEntities
+            break
+        }
+        guard !src.isEmpty else { return nil }
+        let srcNS = src as NSString
+        let srcRange = NSRange(location: 0, length: srcNS.length)
+        if let yt = youtubeEmbedPattern.firstMatch(in: src, range: srcRange) {
+            let id = srcNS.substring(with: yt.range(at: 1))
+            let watchURL = "https://www.youtube.com/watch?v=\(id)"
+            let thumbURL = "https://i.ytimg.com/vi/\(id)/hqdefault.jpg"
+            return """
+            <figure class="video-card"><a href="\(watchURL)"><img src="\(thumbURL)" alt="YouTube video"><span>Watch on YouTube ↗</span></a></figure>
+            """
+        }
+        if let vimeo = vimeoEmbedPattern.firstMatch(in: src, range: srcRange) {
+            let id = srcNS.substring(with: vimeo.range(at: 1))
+            let watchURL = "https://vimeo.com/\(id)"
+            return "<p><a class=\"button\" href=\"\(watchURL)\">Watch on Vimeo ↗</a></p>"
+        }
+        return nil
+    }
+
     /// Strips what never belongs in a reading view and promotes lazy-loaded images.
     private static func clean(_ html: String) -> String {
-        var s = html
+        var s = replaceVideoEmbeds(in: html)
         for regex in stripPatterns {
             s = HTMLText.replace(regex, in: s, with: "")
         }
@@ -175,6 +231,10 @@ enum ArticleRenderer {
         figure { margin-left: 0; margin-right: 0; }
         figure.hero { margin: 0 0 1.4em; }
         figure.hero img { width: 100%; }
+        figure.video-card { margin: 0 0 1.2em; border-radius: 12px; overflow: hidden; background: var(--code); }
+        figure.video-card a { display: block; text-decoration: none; }
+        figure.video-card img { display: block; width: 100%; border-radius: 0; }
+        figure.video-card span { display: block; padding: 10px 14px; font: -apple-system-subheadline; font-family: -apple-system, system-ui; font-weight: 600; color: var(--accent); }
         figcaption { font: -apple-system-footnote; color: var(--secondary); margin-top: 0.4em; }
         blockquote { margin-left: 0; padding-left: 1em; border-left: 3px solid var(--accent); color: var(--secondary); }
         pre, code { font-family: ui-monospace, Menlo, monospace; font-size: 0.85em; background: var(--code); border-radius: 6px; }

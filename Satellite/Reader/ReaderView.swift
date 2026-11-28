@@ -2,7 +2,7 @@ import SwiftData
 import SwiftUI
 
 enum ReaderSheet: String, Identifiable {
-    case articles, sources, settings, addSource, importFeeds
+    case articles, sources, settings, addSource, importFeeds, discover
     var id: String { rawValue }
 }
 
@@ -267,9 +267,10 @@ struct EmptySourcesView: View {
         } description: {
             Text("Add the sites you read. New posts from all of them arrive here, one page at a time.")
         } actions: {
-            Button("Add a Site") { sheet = .addSource }
+            Button("Browse Starter Feeds") { sheet = .discover }
                 .buttonStyle(.borderedProminent)
                 .foregroundStyle(AccentTheme.onColor)
+            Button("Add a Site") { sheet = .addSource }
             Button("Import from Another App") { sheet = .importFeeds }
         }
     }

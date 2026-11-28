@@ -11,6 +11,19 @@ struct ArticleListView: View {
     @Environment(\.theme) private var theme
     @State private var showsSources = false
     @State private var confirmAll = false
+    @State private var searchText = ""
+
+    private var displayedEntries: [ReaderEntry] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return queue.entries }
+        return queue.entries.filter { entry in
+            guard entry.article.isAlive else { return false }
+            let a = entry.article
+            return a.title.localizedCaseInsensitiveContains(query)
+                || (a.source?.title.localizedCaseInsensitiveContains(query) ?? false)
+                || a.author.localizedCaseInsensitiveContains(query)
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -26,9 +39,12 @@ struct ArticleListView: View {
                     ContentUnavailableView("Nothing Here", systemImage: "tray",
                                            description: Text("No articles \(queue.scope.phrase)."))
                         .frame(maxHeight: .infinity)
+                } else if displayedEntries.isEmpty {
+                    ContentUnavailableView.search(text: searchText)
+                        .frame(maxHeight: .infinity)
                 } else {
                     List {
-                        ForEach(queue.entries) { entry in
+                        ForEach(displayedEntries) { entry in
                             if entry.article.isAlive {
                                 Button {
                                     queue.jump(toKey: entry.key)
@@ -61,6 +77,7 @@ struct ArticleListView: View {
             }
             .navigationTitle(queue.unreadCount == 0 ? queue.scope.name : "\(queue.scope.name) · \(queue.unreadCount) Unread")
             .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $searchText, prompt: "Search articles")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Sources") { showsSources = true }
