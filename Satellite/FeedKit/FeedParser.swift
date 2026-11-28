@@ -226,10 +226,10 @@ private final class XMLFeedParser: NSObject, XMLParserDelegate {
             case "title" where direct: current.title = value
             case "link" where direct && !value.isEmpty: current.link = FeedURL.parse(value)
             case "guid", "id": if direct && !value.isEmpty { current.id = value }
-            case "pubdate", "published", "dc:date", "issued" where direct:
-                if current.published == nil { current.published = FeedDates.parse(value) }
-            case "updated", "modified", "atom:updated", "dc:modified" where direct:
-                current.updated = FeedDates.parse(value)
+            case "pubdate", "published", "dc:date", "issued":
+                if direct && current.published == nil { current.published = FeedDates.parse(value) }
+            case "updated", "modified", "atom:updated", "dc:modified":
+                if direct { current.updated = FeedDates.parse(value) }
             case "name" where parent == "author" && (grandparent == "item" || grandparent == "entry"):
                 if current.author.isEmpty { current.author = value }
             case "author" where direct && !value.isEmpty && current.author.isEmpty:
@@ -240,8 +240,8 @@ private final class XMLFeedParser: NSObject, XMLParserDelegate {
                 if direct || current.summaryHTML.isEmpty {
                     current.summaryHTML = isAtomPlainText ? HTMLText.plainTextToHTML(value) : value
                 }
-            case "content:encoded", "content" where direct:
-                if !value.isEmpty {
+            case "content:encoded", "content":
+                if direct && !value.isEmpty {
                     current.contentHTML = isAtomPlainText ? HTMLText.plainTextToHTML(value) : value
                 }
             case "media:description":
