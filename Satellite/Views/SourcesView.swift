@@ -8,12 +8,12 @@ struct SourcesView: View {
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \Source.title) private var sources: [Source]
     @Query(filter: #Predicate<Article> { $0.savedAt != nil }) private var saved: [Article]
+    @State private var path = NavigationPath()
     @State private var showsAdd = false
     @State private var showsImport = false
-    @State private var exportURL: URL?
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 Section {
                     NavigationLink {
@@ -39,10 +39,12 @@ struct SourcesView: View {
                     }
                 }
             }
-            .navigationDestination(for: Source.self) { SourceDetailView(source: $0) }
+            .navigationDestination(for: Source.self) { source in
+                SourceDetailView(source: source) { unfollow(source) }
+            }
             .navigationTitle("Sources")
             .navigationBarTitleDisplayMode(.inline)
-            .refreshable { await queue.refresh(context) }
+            .refreshable { await queue.refresh(context, markIfAtEnd: false) }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Menu {
@@ -51,8 +53,9 @@ struct SourcesView: View {
                         } label: {
                             Label("Import from Another App", systemImage: "square.and.arrow.down")
                         }
-                        if let exportURL, !sources.isEmpty {
-                            ShareLink(item: exportURL) {
+                        if !sources.isEmpty {
+                            ShareLink(item: OPMLDocument(sources: sources),
+                                      preview: SharePreview("Satellite Sources.opml")) {
                                 Label("Export \(sources.count) Sources (OPML)", systemImage: "square.and.arrow.up")
                             }
                         }
@@ -69,7 +72,16 @@ struct SourcesView: View {
             }
             .sheet(isPresented: $showsAdd) { AddSourceView() }
             .sheet(isPresented: $showsImport) { ImportView() }
-            .task(id: sources.count) { exportURL = OPML.exportFile(sources) }
+        }
+    }
+
+    private func unfollow(_ source: Source) {
+        path = NavigationPath()
+        Task { @MainActor in
+            await Task.yield()
+            guard source.modelContext != nil && !source.isDeleted else { return }
+            FeedService.unfollow(source, context: context)
+            queue.dropDeleted()
         }
     }
 }
@@ -102,94 +114,88 @@ struct SourceRow: View {
 
 struct SourceDetailView: View {
     @Bindable var source: Source
-    @Environment(ReadingQueue.self) private var queue
-    @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
+    let onUnfollow: () -> Void
     @Environment(\.openURL) private var openURL
     @State private var confirmUnfollow = false
     @State private var opened: Int?
 
-    private var recent: [Article] { Array(source.recentArticles.prefix(20)) }
+    private var isAlive: Bool { source.modelContext != nil && !source.isDeleted }
+    private var recent: [Article] { isAlive ? Array(source.recentArticles.prefix(20)) : [] }
 
     var body: some View {
-        Form {
-            Section {
-                HStack(spacing: 14) {
-                    SourceIcon(source: source, size: 52)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(source.title).font(.headline)
-                        Text(source.host).font(.subheadline).foregroundStyle(.secondary)
-                    }
-                }
-                .padding(.vertical, 4)
-            }
-
-            if let error = source.lastError {
-                Section {
-                    Label(error, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                } footer: {
-                    Text("Satellite keeps trying each time it checks for new articles.")
-                }
-            }
-
-            Section {
-                Toggle("Always Load Full Article", isOn: $source.alwaysFullText)
-            } footer: {
-                Text("For sites whose feed only has a summary. Satellite fetches each article's web page and keeps just the text.")
-            }
-
-            if !recent.isEmpty {
-                Section("Recent") {
-                    ForEach(Array(recent.enumerated()), id: \.element.key) { i, article in
-                        Button { opened = i } label: {
+        Group {
+            if isAlive {
+                Form {
+                    Section {
+                        HStack(spacing: 14) {
+                            SourceIcon(source: source, size: 52)
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(article.title)
-                                    .font(.subheadline.weight(article.isRead ? .regular : .semibold))
-                                    .foregroundStyle(article.isRead ? .secondary : .primary)
-                                    .lineLimit(2)
-                                Text(article.date.articleDate)
-                                    .font(.caption)
-                                    .foregroundStyle(.tertiary)
+                                Text(source.title).font(.headline)
+                                Text(source.host).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+
+                    if let error = source.lastError {
+                        Section {
+                            Label(error, systemImage: "exclamationmark.triangle.fill")
+                                .foregroundStyle(.orange)
+                        } footer: {
+                            Text("Satellite keeps trying each time it checks for new articles.")
+                        }
+                    }
+
+                    Section {
+                        Toggle("Always Load Full Article", isOn: $source.alwaysFullText)
+                    } footer: {
+                        Text("For sites whose feed only has a summary. Satellite fetches each article's web page and keeps just the text.")
+                    }
+
+                    if !recent.isEmpty {
+                        Section("Recent") {
+                            ForEach(Array(recent.enumerated()), id: \.element.key) { i, article in
+                                Button { opened = i } label: {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(article.title)
+                                            .font(.subheadline.weight(article.isRead ? .regular : .semibold))
+                                            .foregroundStyle(article.isRead ? .secondary : .primary)
+                                            .lineLimit(2)
+                                        Text(article.date.articleDate)
+                                            .font(.caption)
+                                            .foregroundStyle(.tertiary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Section {
+                        Button("Mark All as Read") { FeedService.markAllRead(source) }
+                        if let site = source.siteURL, site.isHTTP {
+                            Button("Open Website") { openURL(site) }
+                        }
+                        Button("Unfollow", role: .destructive) { confirmUnfollow = true }
+                    } footer: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(source.feedURL.absoluteString).textSelection(.enabled)
+                            if let last = source.lastRefreshed {
+                                Text("Checked \(Text(last, style: .relative)) ago")
                             }
                         }
                     }
                 }
-            }
-
-            Section {
-                Button("Mark All as Read") { FeedService.markAllRead(source) }
-                if let site = source.siteURL {
-                    Button("Open Website") { openURL(site) }
+                .navigationTitle(source.title)
+                .navigationBarTitleDisplayMode(.inline)
+                .confirmationDialog("Unfollow \(source.title)?", isPresented: $confirmUnfollow, titleVisibility: .visible) {
+                    Button("Unfollow", role: .destructive) { onUnfollow() }
+                } message: {
+                    Text("Its articles are removed too, apart from any you've saved.")
                 }
-                Button("Unfollow", role: .destructive) { confirmUnfollow = true }
-            } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(source.feedURL.absoluteString).textSelection(.enabled)
-                    if let last = source.lastRefreshed {
-                        Text("Checked \(Text(last, style: .relative)) ago")
-                    }
+                .fullScreenCover(item: Binding(get: { opened.map { OpenedIndex(value: $0) } }, set: { opened = $0?.value })) { item in
+                    StaticReaderView(articles: recent, start: item.value)
                 }
             }
-        }
-        .navigationTitle(source.title)
-        .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Unfollow \(source.title)?", isPresented: $confirmUnfollow, titleVisibility: .visible) {
-            Button("Unfollow", role: .destructive) {
-                // Leave this page before deleting what it shows.
-                let source = source
-                dismiss()
-                Task {
-                    try? await Task.sleep(for: .milliseconds(450))
-                    FeedService.unfollow(source, context: context)
-                    queue.dropDeleted()
-                }
-            }
-        } message: {
-            Text("Its articles are removed too, apart from any you've saved.")
-        }
-        .fullScreenCover(item: Binding(get: { opened.map { OpenedIndex(value: $0) } }, set: { opened = $0?.value })) { item in
-            StaticReaderView(articles: recent, start: item.value)
         }
     }
 }
@@ -200,6 +206,7 @@ struct OpenedIndex: Identifiable {
 }
 
 struct SavedView: View {
+    @Environment(\.modelContext) private var context
     @Query(filter: #Predicate<Article> { $0.savedAt != nil }, sort: [SortDescriptor(\Article.savedAt, order: .reverse)])
     private var saved: [Article]
     @State private var opened: Int?
@@ -227,7 +234,10 @@ struct SavedView: View {
                             }
                         }
                         .swipeActions {
-                            Button("Remove", role: .destructive) { article.savedAt = nil }
+                            Button("Remove", role: .destructive) {
+                                article.savedAt = nil
+                                try? context.save()
+                            }
                         }
                     }
                 }

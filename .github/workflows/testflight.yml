@@ -55,9 +55,10 @@ jobs:
             TEAM_ID=$(grep -m1 -o 'DEVELOPMENT_TEAM = [A-Z0-9]*' Satellite.xcodeproj/project.pbxproj | awk '{print $3}')
           fi
           VERSION=$(grep -m1 -o 'MARKETING_VERSION = [0-9.]*' Satellite.xcodeproj/project.pbxproj | awk '{print $3}')
-          # Build number: the version's step, then this workflow's run number (0.3 run 12 -> 3.12),
-          # so every upload is unique and still says which version it belongs to.
-          BUILD="${VERSION#0.}.${GITHUB_RUN_NUMBER}"
+          BUILD_BASE=$(grep -m1 -o 'CURRENT_PROJECT_VERSION = [0-9]*' Satellite.xcodeproj/project.pbxproj | awk '{print $3}')
+          # Build number: the project's build step, then this workflow's run number (3 run 12 -> 3.12),
+          # so every upload is unique and monotonic across 0.x and 1.0+ versions.
+          BUILD="${BUILD_BASE}.${GITHUB_RUN_NUMBER}"
           echo "TEAM_ID=$TEAM_ID" >> "$GITHUB_ENV"
           echo "BUILD=$BUILD" >> "$GITHUB_ENV"
           echo "Satellite $VERSION ($BUILD), team $TEAM_ID"

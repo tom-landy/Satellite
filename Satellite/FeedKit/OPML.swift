@@ -29,8 +29,11 @@ private final class OPMLParser: NSObject, XMLParserDelegate {
         // Apps disagree on attribute case (xmlUrl, xmlURL, xmlurl).
         let attrs = Dictionary(attributes.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { a, _ in a })
         guard let raw = attrs["xmlurl"]?.trimmingCharacters(in: .whitespaces),
-              let url = URL(string: raw), url.scheme?.hasPrefix("http") == true else { return }
-        feeds.append(OPMLFeed(title: attrs["title"] ?? attrs["text"] ?? url.host() ?? raw, url: url))
+              let url = URL(string: raw), url.isHTTP else { return }
+        let title = [attrs["title"], attrs["text"], url.host, raw]
+            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { !$0.isEmpty } ?? raw
+        feeds.append(OPMLFeed(title: title, url: url))
     }
 }
 

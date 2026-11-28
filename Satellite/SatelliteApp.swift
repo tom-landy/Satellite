@@ -73,19 +73,30 @@ struct RootView: View {
                     await queue.refresh(context)
                 }
             }
+            .onChange(of: sheet) { _, new in
+                if new == nil && importFile == nil && !DemoData.isActive {
+                    queue.markCurrentReadIfNeeded()
+                }
+            }
+            .onChange(of: importFile) { _, new in
+                if new == nil && sheet == nil && !DemoData.isActive {
+                    queue.markCurrentReadIfNeeded()
+                }
+            }
             .onChange(of: scenePhase) { _, phase in
                 guard !DemoData.isActive else { return }
                 switch phase {
                 case .active:
-                    // Back after a while: start a fresh run (what's been read drops out).
+                    let visible = sheet == nil && importFile == nil
+                    // Back after a while: start a fresh run at the first unread article.
                     // Back after a moment: just add anything new, keeping your place.
                     if let away = backgroundedAt, away < .now.addingTimeInterval(-30 * 60) {
-                        queue.rebuild(context)
+                        queue.rebuild(context, keepPlace: false, markCurrent: visible)
                     } else {
-                        queue.addNew(context)
+                        queue.addNew(context, markIfAtEnd: visible)
                     }
                     backgroundedAt = nil
-                    Task { await queue.refreshIfStale(context) }
+                    Task { await queue.refreshIfStale(context, markIfAtEnd: sheet == nil && importFile == nil) }
                 case .background:
                     backgroundedAt = .now
                     try? context.save()

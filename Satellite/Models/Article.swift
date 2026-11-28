@@ -48,7 +48,14 @@ final class Article {
     /// The feed only gave a teaser, so the full article is worth fetching.
     var isTeaser: Bool { wordCount < 120 && link != nil }
 
-    var readingMinutes: Int { max(1, Int((Double(wordCount) / 230).rounded())) }
+    var displayWordCount: Int {
+        if showsFullText, let fullTextHTML {
+            return HTMLText.wordCount(fullTextHTML.htmlPlainText)
+        }
+        return wordCount
+    }
+
+    var readingMinutes: Int { max(1, Int((Double(displayWordCount) / 230).rounded())) }
 
     var bodyHTML: String {
         if showsFullText, let fullTextHTML { return fullTextHTML }

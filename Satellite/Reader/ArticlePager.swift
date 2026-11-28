@@ -34,32 +34,7 @@ struct ArticlePager: UIViewControllerRepresentable {
     func updateUIViewController(_ pager: UIPageViewController, context: Context) {
         let coordinator = context.coordinator
         coordinator.parent = self
-        let keys = entries.map(\.key)
-        let listChanged = keys != coordinator.keys
-        coordinator.keys = keys
-
-        let displayed = pager.viewControllers?.first
-        let displayedIndex = displayed.flatMap(coordinator.index(of:))
-        if displayed == nil || displayedIndex != index {
-            if let page = coordinator.page(at: index) {
-                let forward = (displayedIndex ?? 0) <= index
-                pager.setViewControllers([page], direction: forward ? .forward : .reverse, animated: false)
-            }
-        } else if listChanged, let displayed {
-            // Articles were added or removed around this page: drop the pager's cached neighbours.
-            pager.setViewControllers([displayed], direction: .forward, animated: false)
-        }
-
-        if style != coordinator.style || revision != coordinator.revision {
-            coordinator.style = style
-            coordinator.revision = revision
-            for case let page as ArticlePageController in pager.viewControllers ?? [] {
-                page.render(style: style)
-            }
-        }
-        if let end = pager.viewControllers?.first as? EndPageController, let endPage {
-            end.rootView = endPage
-        }
+        coordinator.sync(pager)
     }
 
     @MainActor
@@ -68,11 +43,49 @@ struct ArticlePager: UIViewControllerRepresentable {
         var keys: [String] = []
         var style: ReaderStyle
         var revision: Int
+        var isTransitioning = false
+        var needsSync = false
 
         init(_ parent: ArticlePager) {
             self.parent = parent
             self.style = parent.style
             self.revision = parent.revision
+        }
+
+        func sync(_ pager: UIPageViewController) {
+            if isTransitioning {
+                needsSync = true
+                return
+            }
+            needsSync = false
+            let keys = parent.entries.map(\.key)
+            let listChanged = keys != self.keys
+            self.keys = keys
+
+            let styleOrRevisionChanged = parent.style != style || parent.revision != revision
+            if styleOrRevisionChanged {
+                style = parent.style
+                revision = parent.revision
+            }
+
+            let displayed = pager.viewControllers?.first
+            let displayedIndex = displayed.flatMap(index(of:))
+            if displayed == nil || displayedIndex != parent.index {
+                if let page = page(at: parent.index) {
+                    let forward = (displayedIndex ?? 0) <= parent.index
+                    pager.setViewControllers([page], direction: forward ? .forward : .reverse, animated: false)
+                }
+            } else if listChanged || styleOrRevisionChanged, let displayed {
+                // Articles changed or styling updated: re-render the current page and drop cached neighbours.
+                if let articlePage = displayed as? ArticlePageController {
+                    articlePage.render(style: style)
+                }
+                pager.setViewControllers([displayed], direction: .forward, animated: false)
+            }
+
+            if let end = pager.viewControllers?.first as? EndPageController, let endPage = parent.endPage {
+                end.rootView = endPage
+            }
         }
 
         func page(at i: Int) -> UIViewController? {
@@ -108,10 +121,19 @@ struct ArticlePager: UIViewControllerRepresentable {
             return page(at: i + 1)
         }
 
+        func pageViewController(_ pager: UIPageViewController, willTransitionTo pendingViewControllers: [UIViewController]) {
+            isTransitioning = true
+        }
+
         func pageViewController(_ pager: UIPageViewController, didFinishAnimating finished: Bool,
                                 previousViewControllers: [UIViewController], transitionCompleted completed: Bool) {
-            guard completed, let current = pager.viewControllers?.first, let i = index(of: current) else { return }
-            parent.onIndexChange(i)
+            isTransitioning = false
+            if completed, let current = pager.viewControllers?.first, let i = index(of: current) {
+                parent.onIndexChange(i)
+            }
+            if needsSync {
+                sync(pager)
+            }
         }
     }
 }
@@ -170,11 +192,13 @@ final class ArticlePageController: UIViewController, WKNavigationDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard let url = action.request.url else { return .allow }
         if url.scheme == ArticleRenderer.actionScheme {
-            if url.absoluteString.hasSuffix(":fulltext") { onFullText(article) }
+            if url.absoluteString.hasSuffix(":fulltext"), article.isAlive { onFullText(article) }
             return .cancel
         }
-        // The page itself and anything it embeds.
-        guard action.navigationType == .linkActivated else { return .allow }
+        // Only allow initial/internal main-frame loads; block embedded subframe navigations.
+        guard action.navigationType == .linkActivated else {
+            return action.targetFrame?.isMainFrame == false ? .cancel : .allow
+        }
         // Footnotes and other links within the article.
         if let base = article.link, url.fragment != nil,
            url.absoluteString.hasPrefix(base.absoluteString.components(separatedBy: "#")[0] + "#") {
@@ -185,7 +209,7 @@ final class ArticlePageController: UIViewController, WKNavigationDelegate {
     }
 
     private func open(_ url: URL) {
-        if url.scheme == "http" || url.scheme == "https" {
+        if url.isHTTP {
             let safari = SFSafariViewController(url: url)
             safari.preferredControlTintColor = UIColor(style.theme.color)
             present(safari, animated: true)

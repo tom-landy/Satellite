@@ -144,7 +144,91 @@ check(HTMLText.firstImage(in: "<img src=\"p.gif\" width=\"1\" height=\"1\"><img 
                           base: URL(string: "https://s.example/post/"))?.absoluteString == "https://s.example/a.jpg", "first image skips pixels")
 check(FeedDates.parse("Tue, 5 Nov 2024 10:00:00 +0000") == date("2024-11-05T10:00:00Z"), "single digit day")
 check(FeedDates.parse("Tue, 05 Nov 2024 10:00:00 EST") == date("2024-11-05T15:00:00Z"), "named zone")
+check(FeedDates.parse("05 Nov 2024 10:00:00 EST") == date("2024-11-05T15:00:00Z"), "no weekday named zone")
 check(FeedDates.parse("2024-11-05") == date("2024-11-05T00:00:00Z"), "date only")
+
+// Regression tests: angle brackets in titles, Atom text escaping, feed-level author, nested <source>, non-HTTP links
+check("Swift Array<Int> vs Set<Int>".htmlInlineText == "Swift Array<Int> vs Set<Int>", "angle brackets in generic title")
+check("Why x < y and y > z".htmlInlineText == "Why x < y and y > z", "inequalities in title")
+check("<em>Hello</em> &amp; <b>world</b>".htmlInlineText == "Hello & world", "inline HTML tags still stripped from title")
+
+do {
+    let atomXML = """
+    <?xml version="1.0" encoding="utf-8"?>
+    <feed xmlns="http://www.w3.org/2005/Atom">
+      <title>Code Notes</title>
+      <author><name>Ada Lovelace</name></author>
+      <entry>
+        <id>e1</id>
+        <title>Using Array&lt;Int&gt; when x &lt; y and y &gt; z</title>
+        <link href="javascript:alert(1)"/>
+        <updated>2026-11-24T12:00:00Z</updated>
+        <source><title>Other</title><updated>2020-01-01T00:00:00Z</updated></source>
+        <summary>Compare Array&lt;Int&gt; &amp; Set&lt;Int&gt;</summary>
+      </entry>
+    </feed>
+    """
+    let parsed = try FeedParser.parse(Data(atomXML.utf8), url: URL(string: "https://code.example/atom.xml"))
+    check(parsed.items.count == 1, "atom regression item count")
+    if let item = parsed.items.first {
+        check(item.title == "Using Array<Int> when x < y and y > z", "atom angle bracket title: \(item.title)")
+        check(item.author == "Ada Lovelace", "atom feed-level author inherited: \(item.author)")
+        check(item.link == nil, "non-http link rejected: \(String(describing: item.link))")
+        check(item.date == date("2026-11-24T12:00:00Z"), "nested <source><updated> ignored: \(String(describing: item.date))")
+        check(item.summaryHTML.contains("Array&lt;Int&gt;"), "atom type=text escaped: \(item.summaryHTML)")
+    }
+} catch {
+    check(false, "atom regression threw: \(error)")
+}
+
+// JSON Feed: malformed attachment does not drop the feed; multi-paragraph summary formatted
+do {
+    let json = """
+    {
+      "version": "https://jsonfeed.org/version/1.1",
+      "title": "Resilient",
+      "items": [{
+        "id": "1",
+        "title": "Post",
+        "url": "https://json.example/post 1",
+        "summary": "Para one\\n\\nPara two",
+        "attachments": [{"mime_type": "audio/mpeg"}]
+      }]
+    }
+    """
+    let parsed = try FeedParser.parse(Data(json.utf8), url: URL(string: "https://json.example/feed.json"))
+    check(parsed.items.count == 1, "json malformed attachment resilience")
+    check(parsed.items.first?.link?.absoluteString == "https://json.example/post%201", "json url encoding: \(String(describing: parsed.items.first?.link))")
+    check(parsed.items.first?.summaryHTML == "<p>Para one</p><p>Para two</p>", "json summary paragraphs: \(parsed.items.first?.summaryHTML ?? "")")
+} catch {
+    check(false, "json regression threw: \(error)")
+}
+
+// Discovery: WordPress wp-json links ignored, scheme validation, case-insensitive FEED://
+let wpHTML = """
+<title>WP Blog</title>
+<link rel="alternate" type="application/rss+xml" title="RSS" href="/feed/">
+<link rel="alternate" type="application/json" href="https://wp.example/wp-json/wp/v2/posts/1">
+"""
+let wpFound = FeedDiscovery.links(inHTML: wpHTML, base: URL(string: "https://wp.example/")!)
+check(wpFound.map(\.url.absoluteString) == ["https://wp.example/feed/"], "discovery skips wp-json: \(wpFound)")
+check(FeedDiscovery.links(inHTML: wpHTML, base: URL(string: "https://wp.example/")!, includeGenericTypes: true).isEmpty, "generic discovery skips wp-json")
+check(FeedDiscovery.normalise("FEED://example.com/rss")?.absoluteString == "https://example.com/rss", "normalise uppercase FEED://")
+check(FeedDiscovery.normalise("file://example.com/etc/passwd") == nil, "normalise rejects file://")
+check(FeedDiscovery.normalise("javascript://example.com/%0aalert(1)") == nil, "normalise rejects javascript://")
+
+// OPML: empty title="" falls back to text
+let emptyTitleOPML = """
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0"><body>
+  <outline text="Fallback Name" title="" xmlUrl="https://fb.example/feed"/>
+</body></opml>
+"""
+if let feeds = try? OPML.parse(Data(emptyTitleOPML.utf8)) {
+    check(feeds.first?.title == "Fallback Name", "opml empty title falls back to text: \(feeds.first?.title ?? "")")
+} else {
+    check(false, "opml empty title parse")
+}
 
 print("\(checks - failures)/\(checks) checks passed")
 exit(failures == 0 ? 0 : 1)

@@ -11,6 +11,7 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Query(filter: #Predicate<Article> { $0.readAt == nil }) private var unread: [Article]
+    @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 17
     @State private var confirmMarkAll = false
 
     private let columns = [GridItem(.adaptive(minimum: 58), spacing: 14)]
@@ -64,7 +65,7 @@ struct SettingsView: View {
                     .listRowSeparator(.hidden)
                     TextSizeControl(scale: $textScale, typeface: typeface)
                     Text("The quick brown fox reads the whole article, then swipes to the next.")
-                        .font(.system(size: 17 * textScale, design: typeface.design))
+                        .font(.system(size: bodySize * textScale, design: typeface.design))
                         .foregroundStyle(.secondary)
                         .padding(.vertical, 4)
                 } header: {
@@ -80,7 +81,7 @@ struct SettingsView: View {
                                             isPresented: $confirmMarkAll, titleVisibility: .visible) {
                             Button("Mark All as Read", role: .destructive) { queue.markAllRead(context) }
                         } message: {
-                            Text("Every unread article disappears from the reader. Saved articles stay in Saved.")
+                            Text("Every unread article is marked read, in every view. You can still swipe back to them, and saved articles stay in Saved.")
                         }
                 } footer: {
                     Text("Marks every unread article read, in Today, Yesterday and This Week and older.")

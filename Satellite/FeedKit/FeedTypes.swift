@@ -60,7 +60,9 @@ enum FeedDates {
         "EEE, dd MMM yyyy HH:mm Z",
         "EEE, dd MMM yyyy HH:mm zzz",
         "dd MMM yyyy HH:mm:ss Z",
+        "dd MMM yyyy HH:mm:ss zzz",
         "d MMM yyyy HH:mm:ss Z",
+        "d MMM yyyy HH:mm:ss zzz",
         "EEE, dd MMM yyyy",
         "yyyy-MM-dd'T'HH:mm:ssZZZZZ",
         "yyyy-MM-dd'T'HH:mm:ss.SSSZZZZZ",
@@ -99,5 +101,13 @@ enum FeedDates {
             if let d = f.date(from: s) { return d }
         }
         return nil
+    }
+}
+
+extension URL {
+    /// True for http and https URLs (case-insensitive), safe for SFSafariViewController and feed fetches.
+    var isHTTP: Bool {
+        guard let scheme = scheme?.lowercased() else { return false }
+        return scheme == "http" || scheme == "https"
     }
 }

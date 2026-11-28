@@ -28,17 +28,17 @@ struct ArticleListView: View {
                         .frame(maxHeight: .infinity)
                 } else {
                     List {
-                        ForEach(Array(queue.entries.enumerated()), id: \.element.key) { i, entry in
+                        ForEach(queue.entries) { entry in
                             if entry.article.isAlive {
                                 Button {
-                                    queue.jump(to: i)
+                                    queue.jump(toKey: entry.key)
                                     dismiss()
                                 } label: {
-                                    ArticleLine(article: entry.article, isCurrent: i == queue.index)
+                                    ArticleLine(article: entry.article, isCurrent: queue.current?.key == entry.key)
                                 }
                                 .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                                 .swipeActions(edge: .leading) {
-                                    Button { queue.toggleRead(at: i) } label: {
+                                    Button { queue.toggleRead(entry.article) } label: {
                                         Label(entry.article.isRead ? "Unread" : "Read",
                                               systemImage: entry.article.isRead ? "circle.inset.filled" : "checkmark")
                                     }
@@ -56,7 +56,7 @@ struct ArticleListView: View {
                     }
                     .listStyle(.plain)
                     .environment(\.defaultMinListRowHeight, 44)
-                    .refreshable { await queue.refresh(context) }
+                    .refreshable { await queue.refresh(context, markIfAtEnd: false) }
                 }
             }
             .navigationTitle(queue.unreadCount == 0 ? queue.scope.name : "\(queue.scope.name) · \(queue.unreadCount) Unread")
@@ -73,13 +73,13 @@ struct ArticleListView: View {
                         .disabled(queue.unreadCount == 0)
                 }
             }
-            .confirmationDialog("Mark everything as read?", isPresented: $confirmAll, titleVisibility: .visible) {
-                Button("Mark All as Read", role: .destructive) {
-                    queue.markAllRead(context)
+            .confirmationDialog("Mark all of \(queue.scope.name) as read?", isPresented: $confirmAll, titleVisibility: .visible) {
+                Button("Mark \(queue.scope.name) as Read", role: .destructive) {
+                    queue.markScopeRead(context)
                     dismiss()
                 }
             } message: {
-                Text("Every unread article is marked read, in every view. You can still swipe back to them.")
+                Text("Every unread article \(queue.scope.phrase) is marked read. You can still swipe back to them.")
             }
             .sheet(isPresented: $showsSources) { SourcesView() }
         }

@@ -18,30 +18,29 @@ enum JSONFeed {
               doc.version?.contains("jsonfeed") == true else { throw FeedError.notAFeed }
         var feed = ParsedFeed()
         feed.title = doc.title ?? ""
-        feed.siteURL = doc.home_page_url.flatMap(URL.init(string:))
+        feed.siteURL = doc.home_page_url.flatMap(FeedURL.parse)
         feed.summary = doc.description ?? ""
-        feed.iconURL = (doc.icon ?? doc.favicon).flatMap(URL.init(string:))
+        feed.iconURL = (doc.icon ?? doc.favicon).flatMap(FeedURL.parse)
         let feedAuthor = doc.authors?.first?.name ?? doc.author?.name ?? ""
         feed.items = (doc.items ?? []).map { entry in
             var item = ParsedItem()
             item.id = entry.id?.value ?? ""
             item.title = entry.title ?? ""
-            item.link = (entry.url ?? entry.external_url).flatMap(URL.init(string:))
+            item.link = (entry.url ?? entry.external_url).flatMap(FeedURL.parse)
             item.author = entry.authors?.first?.name ?? entry.author?.name ?? feedAuthor
             item.published = entry.date_published.flatMap(FeedDates.parse)
             item.updated = entry.date_modified.flatMap(FeedDates.parse)
             if let html = entry.content_html, !html.isEmpty {
                 item.contentHTML = html
             } else if let text = entry.content_text, !text.isEmpty {
-                item.contentHTML = text.escapedHTML
-                    .components(separatedBy: "\n\n")
-                    .map { "<p>" + $0.replacingOccurrences(of: "\n", with: "<br>") + "</p>" }
-                    .joined()
+                item.contentHTML = HTMLText.plainTextToHTML(text)
             }
-            item.summaryHTML = entry.summary?.escapedHTML ?? ""
-            item.imageURL = (entry.image ?? entry.banner_image).flatMap(URL.init(string:))
-            item.audioURL = entry.attachments?.first { $0.mime_type?.hasPrefix("audio/") == true }
-                .flatMap { URL(string: $0.url) }
+            if let summary = entry.summary, !summary.isEmpty {
+                item.summaryHTML = HTMLText.plainTextToHTML(summary)
+            }
+            item.imageURL = (entry.image ?? entry.banner_image).flatMap(FeedURL.parse)
+            item.audioURL = entry.attachments?.first { $0.mime_type?.hasPrefix("audio/") == true && $0.url != nil }
+                .flatMap { $0.url.flatMap(FeedURL.parse) }
             return item
         }
         return feed
@@ -82,7 +81,7 @@ enum JSONFeed {
     }
 
     private struct Attachment: Decodable {
-        var url: String
+        var url: String?
         var mime_type: String?
     }
 

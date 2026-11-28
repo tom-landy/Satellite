@@ -15,7 +15,9 @@ enum BackgroundRefresh {
     @MainActor
     static func run(_ container: ModelContainer) async {
         schedule()
-        await FeedService.refreshAll(context: container.mainContext)
-        UserDefaults.standard.set(Date.now.timeIntervalSince1970, forKey: ReadingQueue.lastRefreshKey)
+        await FeedService.refreshAll(context: container.mainContext, timeout: 12)
+        if !Task.isCancelled {
+            UserDefaults.standard.set(Date.now.timeIntervalSince1970, forKey: ReadingQueue.lastRefreshKey)
+        }
     }
 }

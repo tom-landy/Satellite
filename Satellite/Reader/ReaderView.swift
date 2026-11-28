@@ -159,10 +159,10 @@ struct ArticleActionsBar: View {
                               label: article.showsFullText ? "Show Feed Version" : "Load Full Article") {
                         Task { await queue.toggleFullText(article) }
                     }
-                    .disabled(article.link == nil)
+                    .disabled(article.link?.isHTTP != true)
                 }
                 Spacer()
-                if let link = article.link {
+                if let link = article.link, link.isHTTP {
                     ShareLink(item: link, subject: Text(article.title)) {
                         Image(systemName: "square.and.arrow.up")
                             .font(.system(size: 19))
@@ -187,6 +187,11 @@ struct CaughtUpView: View {
     @Environment(ReadingQueue.self) private var queue
     @Environment(\.modelContext) private var context
     @Environment(\.theme) private var theme
+    @State private var otherCounts: [ReaderScope: Int] = [:]
+
+    private var countsKey: String {
+        "\(queue.scope.rawValue)-\(queue.revision)-\(queue.entries.count)-\(queue.isRefreshing)-\(sourceCount)"
+    }
 
     var body: some View {
         VStack(spacing: 16) {
@@ -227,8 +232,7 @@ struct CaughtUpView: View {
             .padding(.top, 4)
             // Unread articles waiting in the other views.
             ForEach(ReaderScope.allCases.filter { $0 != queue.scope }) { other in
-                let count = queue.unreadCount(in: other, context)
-                if count > 0 {
+                if let count = otherCounts[other], count > 0 {
                     Button("\(other.name): \(count) unread") { queue.setScope(other, context) }
                         .font(.callout)
                 }
@@ -238,6 +242,13 @@ struct CaughtUpView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(.systemBackground))
+        .task(id: countsKey) {
+            var counts: [ReaderScope: Int] = [:]
+            for other in ReaderScope.allCases where other != queue.scope {
+                counts[other] = queue.unreadCount(in: other, context)
+            }
+            otherCounts = counts
+        }
     }
 }
 
@@ -292,9 +303,11 @@ struct StaticReaderView: View {
                     .padding(.horizontal, 16)
                     .frame(height: 44)
                 Spacer()
-                Text("\(index + 1) of \(entries.count)")
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                if !entries.isEmpty {
+                    Text("\(index + 1) of \(entries.count)")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
                 Spacer()
                 Color.clear.frame(width: 70, height: 44)
             }
@@ -312,9 +325,14 @@ struct StaticReaderView: View {
         }
         .onAppear(perform: markRead)
         .fullScreenCover(item: $safari) { SafariView(url: $0.url).ignoresSafeArea() }
+        .alert(queue.message ?? "", isPresented: Binding(get: { queue.message != nil }, set: { if !$0 { queue.message = nil } })) {
+            Button("OK", role: .cancel) {}
+        }
     }
 
     private func markRead() {
-        if let current, current.readAt == nil { current.readAt = .now }
+        guard let current else { return }
+        if current.readAt == nil { current.readAt = .now }
+        queue.loadFullTextIfNeeded(current)
     }
 }

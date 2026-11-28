@@ -11,17 +11,20 @@ Screenshots appear in `docs/screenshots` after running Actions → iOS build →
   holds every article from that period, newest first, read or not, and opens at the first unread
   one. "3 to go" counts the unread articles after the one on screen.
 - The list button shows the same view one line per article (read ones dimmed): tap to jump,
-  swipe to mark read or unread, or save. Mark All as Read is there and in Settings.
+  swipe to mark read or unread, or save. Mark All as Read in the list clears the current view;
+  Settings → Mark All as Read clears everything.
 - New articles found while you read go straight after the one on screen. Back after half an
-  hour or more, you start a fresh run.
-- Add a site by pasting its address: Satellite finds the feed (RSS, Atom, RSS 1.0 or JSON Feed).
-  Import and export OPML.
+  hour or more (or on a new day), you start a fresh run from the first unread article.
+- Add a site by pasting its address: Satellite finds the feed (RSS, Atom, RSS 1.0 or JSON Feed),
+  filtering out WordPress comments and REST API endpoints. Import and export OPML.
 - Feeds that only carry a summary: tap the page icon, or turn on Always Load Full Article for the
-  source. Satellite fetches the web page and keeps the text, using Mozilla's Readability on the
-  phone. No server.
-- Save articles to read again. Share, or open in Safari.
+  source. Satellite fetches the HTML (capped and Content-Type checked) and keeps the text, using
+  Mozilla's Readability on the phone with page scripts, iframes and remote assets blocked. No server.
+- Save articles to read again (kept even if you unfollow the source, and re-attached if you
+  follow it again). Share, or open in Safari.
 - Checks feeds when opened (if it's been 15 minutes), when you pull down in Sources, and in the
-  background. Unchanged feeds cost almost nothing: requests carry ETag and Last-Modified.
+  background (saving progress incrementally). Unchanged feeds cost almost nothing: requests carry
+  ETag and Last-Modified.
 - Orbit's ten colour themes and appearance choice, with matching app icons; San Francisco or
   New York for article text, at eight sizes on top of the iOS text size.
 
@@ -56,6 +59,7 @@ Running on your iPhone and TestFlight: [docs/DEPLOYING.md](docs/DEPLOYING.md). T
       Views/                 sources, add, import, settings, welcome, themes and logo
       DemoData.swift         sample articles for screenshots (-demo)
     Satellite-Info.plist     background refresh, OPML file type
+    ci_scripts/              Xcode Cloud hooks (runs FeedKit tests before archiving)
     design/                  logo template, theme colours, icon renderer
     tools/feedtest/          offline parser tests with fixtures
     tools/feedcheck/         parser and discovery against real feeds
