@@ -59,6 +59,7 @@ Running on your iPhone and TestFlight: [docs/DEPLOYING.md](docs/DEPLOYING.md). T
       Views/                 sources, add, import, settings, welcome, themes and logo
       DemoData.swift         sample articles for screenshots (-demo)
     Satellite-Info.plist     background refresh, OPML file type
+    ci_scripts/              Xcode Cloud hooks (runs FeedKit tests before archiving)
     design/                  logo template, theme colours, icon renderer
     tools/feedtest/          offline parser tests with fixtures
     tools/feedcheck/         parser and discovery against real feeds

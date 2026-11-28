@@ -1,7 +1,8 @@
 # Deploying Satellite
 
-Two ways onto a phone: straight from Xcode (today, free or paid Apple account), or TestFlight
-(paid Developer Program, one click in GitHub Actions once set up).
+Three ways onto a phone: straight from Xcode (free or paid Apple account), **Xcode Cloud**
+(paid Developer Program, built & signed by Apple straight to TestFlight — no API keys or GitHub
+secrets to manage), or **GitHub Actions** (one click once secrets are set).
 
 ## On your iPhone from Xcode
 
@@ -15,7 +16,48 @@ The same as Orbit (Orbit's docs/DEPLOYING.md has the full walkthrough and troubl
 The bundle ID is `com.warhound.satellite` (`SATELLITE_BUNDLE_ID` in the project's build settings).
 Change it before the first TestFlight upload if you want something else; it's fixed after that.
 
-## TestFlight
+## TestFlight via Xcode Cloud (recommended)
+
+The repo is already Xcode Cloud ready: shared `Satellite` scheme, automatic signing (`NL3QDK93K4`),
+zero third-party packages, `ITSAppUsesNonExemptEncryption = false`, privacy manifest, and
+`ci_scripts/ci_post_clone.sh` (which runs FeedKit's offline tests before every archive).
+
+### Once, in App Store Connect (no Mac needed) or Xcode
+
+1. **Create the app record** (skip if already created): **App Store Connect → Apps → + → New App**:
+   iOS · Name **Satellite** (or **Satellite Reader** if taken) · English (UK) · Bundle ID
+   `com.warhound.satellite` (register it first at developer.apple.com → Identifiers → App IDs if
+   missing, no extra capabilities needed) · SKU `satellite-ios`.
+2. **Connect Xcode Cloud**:
+   - In a browser: **App Store Connect → Satellite → Xcode Cloud → Get Started**, or
+   - In Xcode: open `Satellite.xcodeproj`, **Integrate → Create Workflow…**.
+   Grant the Xcode Cloud GitHub app access to `tom-landy/Satellite` when prompted.
+3. **Configure the workflow**:
+   - **General**: Project `Satellite.xcodeproj` · Scheme **Satellite**.
+   - **Environment**: **Latest Release (Xcode 26 or later)** and latest macOS.
+   - **Start Conditions**: trigger on push to your release branch (`claude/focused-volta-9s1swz`,
+     or `main` if renamed), **or** leave automatic triggers off and click **Start Build** manually
+     while multiple agents are pushing.
+   - **Actions**: **Archive – iOS** · Scheme **Satellite** · Deployment Preparation:
+     **TestFlight (Internal Testing Only)** (switch to **TestFlight and App Store** when ready to
+     submit publicly).
+   - **Post-Actions**: add **TestFlight Internal Testing** and select your internal tester group so
+     builds appear automatically in the TestFlight app on your iPhone.
+4. Click **Save**, then **Start Build** to run your first archive.
+
+### Notes for Xcode Cloud
+
+- **Build numbers (important if you previously uploaded via GitHub Actions):** Xcode Cloud
+  auto-increments integer build numbers (`1`, `2`, `3`…). If an earlier GitHub Actions build used a
+  dotted build number (e.g. `1.7`) on the same `MARKETING_VERSION`, either run
+  `tools/bump-version.sh` (`0.1 → 0.2`) or set **Next Build Number** under **App Store Connect →
+  Satellite → Xcode Cloud → Settings → Build Number** to a higher integer (e.g. `10`).
+- **Tests:** `ci_scripts/ci_post_clone.sh` runs automatically right after clone and fails the build
+  early if any offline `FeedKit` test fails.
+- **Release notes (optional):** adding `TestFlight/WhatToTest.en-GB.txt` in the repo root lets
+  Xcode Cloud attach "What to Test" notes automatically.
+
+## TestFlight via GitHub Actions
 
 ### Once, in a browser
 
@@ -43,15 +85,15 @@ Change it before the first TestFlight upload if you want something else; it's fi
    **Internal Testing → +**.
 4. Install the **TestFlight** app on the phone, accept the invite, tap **Install**.
 
-### If the workflow fails
+### If a build fails
 
 | Message | Fix |
 |---|---|
-| *Missing repo secrets* | Step 3 above. |
-| *No profiles for 'com.warhound.satellite' were found* / *Cloud signing permission error* | The API key needs **Admin** access (step 2). |
-| *No suitable application records were found* | The app record doesn't exist yet, or its bundle ID differs (step 1). |
-| *The bundle version must be higher than the previously uploaded version* | Run `tools/bump-version.sh`, commit, run again. |
-| *SDK version issue … must be built with the iOS 26 SDK* (or 27 from April 2027) | The workflow picks the newest Xcode on GitHub's `macos-26` machine; move `runs-on` to a newer image when Apple raises the minimum. |
+| *Missing repo secrets* | Step 3 in GitHub Actions setup above. |
+| *No profiles for 'com.warhound.satellite' were found* / *Cloud signing permission error* | GitHub Actions: API key needs **Admin** access. Xcode Cloud: verify automatic signing and bundle ID match App Store Connect. |
+| *No suitable application records were found* | The app record doesn't exist yet, or its bundle ID differs (`com.warhound.satellite`). |
+| *The bundle version must be higher than the previously uploaded version* | Run `tools/bump-version.sh`, commit, or raise **Next Build Number** in Xcode Cloud → Settings. |
+| *SDK version issue … must be built with the iOS 26 SDK* (or 27 from April 2027) | Pick **Latest Release (Xcode 26+)** in Xcode Cloud Environment (or update `runs-on` in GitHub Actions). |
 | Anything else | Copy the red lines from the failed step to me. |
 
 Privacy: the app ships a privacy manifest (`Satellite/PrivacyInfo.xcprivacy`) declaring no
