@@ -7,6 +7,8 @@ enum FeedService {
     static let keepDays = 30
     /// Feeds fetched at once during a refresh.
     private static let parallel = 6
+    /// Prevents concurrent foreground + background refreshes from colliding on the same ModelContext.
+    private static var activeRefresh: Task<Void, Never>?
 
     static func find(_ feedURL: URL, context: ModelContext) -> Source? {
         // Filtered in memory: URL comparisons in SwiftData predicates are unreliable.
@@ -19,7 +21,15 @@ enum FeedService {
         if let existing = find(feedURL, context: context) { return existing }
         let response = try await FeedFetcher.fetch(feedURL)
         guard let feed = response.feed else { throw FeedError.notAFeed }
-        let source = Source(feedURL: feedURL, title: feed.title.isEmpty ? (feedURL.host() ?? feedURL.absoluteString) : feed.title)
+        let canonicalURL = (response.finalURL?.isHTTP == true ? response.finalURL : nil) ?? feedURL
+        // Re-check after await in case another concurrent add/import already inserted this feed.
+        if let existing = find(canonicalURL, context: context) ?? find(feedURL, context: context) {
+            apply(response, to: existing, context: context)
+            existing.lastRefreshed = .now
+            try? context.save()
+            return existing
+        }
+        let source = Source(feedURL: canonicalURL, title: feed.title.isEmpty ? (canonicalURL.host() ?? canonicalURL.absoluteString) : feed.title)
         context.insert(source)
         apply(response, to: source, context: context)
         source.lastRefreshed = .now
@@ -27,12 +37,14 @@ enum FeedService {
         return source
     }
 
-    static func refresh(_ source: Source, context: ModelContext) async {
+    static func refresh(_ source: Source, context: ModelContext, timeout: TimeInterval = 30) async {
         do {
-            let response = try await FeedFetcher.fetch(source.feedURL, etag: source.etag, lastModified: source.lastModified)
+            let response = try await FeedFetcher.fetch(source.feedURL, etag: source.etag, lastModified: source.lastModified, timeout: timeout)
             guard source.isAliveSource else { return }
             apply(response, to: source, context: context)
             source.lastError = nil
+        } catch is CancellationError {
+            return
         } catch {
             guard source.isAliveSource else { return }
             source.lastError = error.localizedDescription
@@ -40,21 +52,44 @@ enum FeedService {
         source.lastRefreshed = .now
     }
 
-    static func refreshAll(context: ModelContext) async {
-        let sources = (try? context.fetch(FetchDescriptor<Source>())) ?? []
-        await withTaskGroup(of: Void.self) { group in
-            var queue = sources.makeIterator()
-            for _ in 0..<parallel {
-                guard let source = queue.next() else { break }
-                group.addTask { @MainActor in await refresh(source, context: context) }
+    static func refreshAll(context: ModelContext, timeout: TimeInterval = 30) async {
+        if let existing = activeRefresh {
+            await existing.value
+            return
+        }
+        let task = Task { @MainActor in
+            defer {
+                try? context.save()
+                activeRefresh = nil
             }
-            while await group.next() != nil {
-                guard let source = queue.next() else { continue }
-                group.addTask { @MainActor in await refresh(source, context: context) }
+            let sources = (try? context.fetch(FetchDescriptor<Source>())) ?? []
+            var completedSinceSave = 0
+            await withTaskGroup(of: Void.self) { group in
+                var queue = sources.makeIterator()
+                for _ in 0..<parallel {
+                    guard !Task.isCancelled, let source = queue.next() else { break }
+                    group.addTask { @MainActor in await refresh(source, context: context, timeout: timeout) }
+                }
+                while await group.next() != nil {
+                    completedSinceSave += 1
+                    if completedSinceSave >= parallel {
+                        try? context.save()
+                        completedSinceSave = 0
+                    }
+                    guard !Task.isCancelled, let source = queue.next() else { continue }
+                    group.addTask { @MainActor in await refresh(source, context: context, timeout: timeout) }
+                }
+            }
+            if !Task.isCancelled {
+                prune(context: context)
             }
         }
-        prune(context: context)
-        try? context.save()
+        activeRefresh = task
+        await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
     }
 
     static func markAllRead(_ source: Source) {
@@ -85,10 +120,18 @@ enum FeedService {
 
     private static func merge(_ items: [ParsedItem], into source: Source, context: ModelContext) {
         let cutoff = Date.now.addingTimeInterval(-Double(keepDays) * 86400)
-        let existing = Dictionary(source.articles.map { ($0.itemID, $0) }, uniquingKeysWith: { a, _ in a })
         let prefix = source.feedURL.absoluteString + "#"
+        var existingByKey = Dictionary(source.articles.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        // Include detached saved articles (from previously unfollowed sources) so re-following
+        // re-attaches them instead of colliding on the unique key and wiping savedAt/readAt.
+        let savedDescriptor = FetchDescriptor<Article>(predicate: #Predicate { $0.savedAt != nil })
+        for saved in (try? context.fetch(savedDescriptor)) ?? [] where saved.source == nil && saved.key.hasPrefix(prefix) {
+            existingByKey[saved.key] = saved
+        }
         for item in items {
-            if let article = existing[item.id] {
+            let key = prefix + item.id
+            if let article = existingByKey[key] {
+                if article.source == nil { article.source = source }
                 // Posts get edited after publishing; keep the latest text.
                 if !item.bodyHTML.isEmpty && article.html != item.bodyHTML {
                     article.html = item.bodyHTML
@@ -100,11 +143,12 @@ enum FeedService {
             }
             let date = min(item.date ?? .now, .now)
             guard date > cutoff else { continue }
-            let article = Article(key: prefix + item.id, itemID: item.id, title: item.title, author: item.author,
+            let article = Article(key: key, itemID: item.id, title: item.title, author: item.author,
                                   date: date, link: item.link, html: item.bodyHTML, excerpt: item.excerpt,
                                   wordCount: item.wordCount, imageURL: item.imageURL, audioURL: item.audioURL)
             context.insert(article)
             article.source = source
+            existingByKey[key] = article
         }
     }
 

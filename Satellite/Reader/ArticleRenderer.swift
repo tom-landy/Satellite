@@ -34,10 +34,10 @@ enum ArticleRenderer {
         var meta: [String] = []
         if !article.author.isEmpty { meta.append(article.author.escapedHTML) }
         meta.append(article.date.articleDate.escapedHTML)
-        if article.wordCount > 120 || article.showsFullText { meta.append("\(article.readingMinutes) min read") }
+        if article.displayWordCount >= 120 || article.showsFullText { meta.append("\(article.readingMinutes) min read") }
 
         var hero = ""
-        if let image = article.imageURL, !body.contains(image.lastPathComponent) {
+        if let image = article.imageURL, image.isHTTP, !bodyContainsImage(body, image: image) {
             hero = "<figure class=\"hero\"><img src=\"\(image.absoluteString.escapedHTML)\" alt=\"\"></figure>"
         }
 
@@ -47,18 +47,18 @@ enum ArticleRenderer {
         }
 
         var footer = ""
-        if article.isTeaser && !article.showsFullText {
+        if article.isTeaser && !article.showsFullText && article.link?.isHTTP == true {
             footer += "<a class=\"button primary\" href=\"\(actionScheme):fulltext\">Load the Full Article</a>"
         }
-        if let audio = article.audioURL {
+        if let audio = article.audioURL, audio.isHTTP {
             footer += "<a class=\"button\" href=\"\(audio.absoluteString.escapedHTML)\">Play the Audio</a>"
         }
-        if let link = article.link {
+        if let link = article.link, link.isHTTP {
             footer += "<a class=\"button\" href=\"\(link.absoluteString.escapedHTML)\">Open \((link.host() ?? "Website").replacingOccurrences(of: "www.", with: "").escapedHTML)</a>"
         }
 
         let titleHTML: String
-        if let link = article.link {
+        if let link = article.link, link.isHTTP {
             titleHTML = "<a href=\"\(link.absoluteString.escapedHTML)\">\(article.title.escapedHTML)</a>"
         } else {
             titleHTML = article.title.escapedHTML
@@ -69,7 +69,7 @@ enum ArticleRenderer {
         <html><head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-        <meta http-equiv="Content-Security-Policy" content="script-src 'none'; object-src 'none'">
+        <meta http-equiv="Content-Security-Policy" content="script-src 'none'; object-src 'none'; frame-src 'none'">
         <style>\(css(style))</style>
         </head><body>
         <header>
@@ -84,17 +84,61 @@ enum ArticleRenderer {
         """
     }
 
-    /// Strips what never belongs in a reading view.
+    private static let stripPatterns: [NSRegularExpression] = [
+        "<script\\b[\\s\\S]*?</script>",
+        "<style\\b[\\s\\S]*?</style>",
+        "<iframe\\b[\\s\\S]*?</iframe>",
+        "<iframe\\b[^>]*>",
+        "<base\\b[^>]*>",
+        "<link\\b[^>]*>",
+        "<meta\\b[^>]*>",
+        "<form\\b[\\s\\S]*?</form>",
+        "\\son[a-z]+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)",
+    ].map { try! NSRegularExpression(pattern: $0, options: .caseInsensitive) }
+
+    private static let imgTagPattern = try! NSRegularExpression(pattern: "<img\\b[^>]*>", options: .caseInsensitive)
+    private static let dataSrcPattern = try! NSRegularExpression(pattern: "\\s(?:data-src|data-lazy-src)\\s*=", options: .caseInsensitive)
+    private static let existingSrcPattern = try! NSRegularExpression(
+        pattern: "\\ssrc\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)", options: .caseInsensitive)
+
+    private static let genericImageNames: Set<String> = [
+        "", "/", "image", "img", "photo", "picture", "resize", "thumb", "thumbnail",
+        "default", "cover", "hero", "banner", "index.jpg", "index.png", "image.jpg", "image.png",
+    ]
+
+    private static func bodyContainsImage(_ body: String, image: URL) -> Bool {
+        if body.contains(image.absoluteString) { return true }
+        let name = image.lastPathComponent
+        guard name.count >= 6, !genericImageNames.contains(name.lowercased()) else { return false }
+        return body.contains(name)
+    }
+
+    /// Strips what never belongs in a reading view and promotes lazy-loaded images.
     private static func clean(_ html: String) -> String {
         var s = html
-        for pattern in ["<script\\b[\\s\\S]*?</script>", "<style\\b[\\s\\S]*?</style>", "<link\\b[^>]*>", "<meta\\b[^>]*>",
-                        "<form\\b[\\s\\S]*?</form>", "\\son[a-z]+\\s*=\\s*(\"[^\"]*\"|'[^']*')"] {
-            s = s.replacingOccurrences(of: pattern, with: "", options: [.regularExpression, .caseInsensitive])
+        for regex in stripPatterns {
+            s = HTMLText.replace(regex, in: s, with: "")
         }
-        // Lazy-loading images keep the real address in data-src.
-        s = s.replacingOccurrences(of: "<img([^>]*?)\\sdata-src=", with: "<img$1 src=",
-                                   options: [.regularExpression, .caseInsensitive])
-        return s
+        // Lazy-loading images often keep a placeholder in src="..." and the real URL in data-src="...".
+        // Strip the placeholder src first so HTML parsers don't ignore the promoted attribute.
+        let ns = s as NSString
+        let matches = imgTagPattern.matches(in: s, range: NSRange(location: 0, length: ns.length))
+        guard !matches.isEmpty else { return s }
+        var out = ""
+        var last = 0
+        for match in matches {
+            out += ns.substring(with: NSRange(location: last, length: match.range.location - last))
+            var tag = ns.substring(with: match.range)
+            let tagRange = NSRange(location: 0, length: (tag as NSString).length)
+            if dataSrcPattern.firstMatch(in: tag, range: tagRange) != nil {
+                tag = HTMLText.replace(existingSrcPattern, in: tag, with: "")
+                tag = HTMLText.replace(dataSrcPattern, in: tag, with: " src=")
+            }
+            out += tag
+            last = match.range.location + match.range.length
+        }
+        out += ns.substring(from: last)
+        return out
     }
 
     private static func hex(_ value: UInt32) -> String { String(format: "#%06X", value) }

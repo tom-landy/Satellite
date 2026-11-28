@@ -67,7 +67,10 @@ struct ImportView: View {
                 }
             }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.opml, .xml, .data]) { result in
-                if case .success(let url) = result { run(url) }
+                switch result {
+                case .success(let url): run(url)
+                case .failure(let err): error = err.localizedDescription
+                }
             }
             .interactiveDismissDisabled(total > 0 && !finished)
             .task {
@@ -100,7 +103,7 @@ struct ImportView: View {
                     }
                 }
             }
-            queue.addNew(context)
+            queue.addNew(context, markIfAtEnd: false)
             finished = true
         }
     }

@@ -28,6 +28,29 @@ struct SourceIcon: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+        Group {
+            if let url = source?.iconURL {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image
+                            .resizable()
+                            .scaledToFill()
+                            .background(Color(.secondarySystemBackground))
+                    } else {
+                        fallback
+                    }
+                }
+            } else {
+                fallback
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(shape)
+        .overlay { shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5) }
+        .accessibilityHidden(true)
+    }
+
+    private var fallback: some View {
         ZStack {
             LinearGradient(colors: [Color(hue: hue, saturation: 0.45, brightness: 0.55),
                                     Color(hue: hue, saturation: 0.6, brightness: 0.3)],
@@ -35,18 +58,7 @@ struct SourceIcon: View {
             Text(String((source?.title ?? "?").prefix(1)).uppercased())
                 .font(.system(size: size * 0.5, weight: .bold, design: .rounded))
                 .foregroundStyle(.white.opacity(0.85))
-            if let url = source?.iconURL {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image {
-                        image.resizable().scaledToFill()
-                    }
-                }
-            }
         }
-        .frame(width: size, height: size)
-        .clipShape(shape)
-        .overlay { shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5) }
-        .accessibilityHidden(true)
     }
 }
 
@@ -64,7 +76,7 @@ struct SafariView: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
 }
 
-struct IdentifiedURL: Identifiable {
+struct IdentifiedURL: Identifiable, Equatable {
     let url: URL
     var id: String { url.absoluteString }
 }

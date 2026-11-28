@@ -65,6 +65,7 @@ final class ReadingQueue {
     private(set) var isRefreshing = false
     private(set) var scope: ReaderScope =
         ReaderScope(rawValue: UserDefaults.standard.string(forKey: ReaderScope.storageKey) ?? "") ?? .today
+    private var builtDay = Calendar.current.startOfDay(for: .now)
     var message: String?
 
     static var lastRefresh: Date? {
@@ -118,7 +119,8 @@ final class ReadingQueue {
     /// Loads the run afresh and opens it at the first unread article (the caught-up page if
     /// there isn't one). With `keepPlace`, the article on screen stays on screen if it's still
     /// in the run, so a rebuild never pulls the page out from under you.
-    func rebuild(_ context: ModelContext, keepPlace: Bool = true) {
+    func rebuild(_ context: ModelContext, keepPlace: Bool = true, markCurrent: Bool = true) {
+        builtDay = Calendar.current.startOfDay(for: .now)
         let currentKey = keepPlace ? current?.key : nil
         let articles = articles(in: scope, context)
         entries = articles.map { ReaderEntry(key: $0.key, article: $0) }
@@ -128,7 +130,7 @@ final class ReadingQueue {
             index = entries.firstIndex { $0.article.readAt == nil } ?? entries.count
         }
         revision += 1
-        markCurrentRead()
+        if markCurrent { markCurrentRead() }
     }
 
     func setScope(_ newScope: ReaderScope, _ context: ModelContext) {
@@ -139,7 +141,12 @@ final class ReadingQueue {
     }
 
     /// Adds articles that aren't in the run yet, straight after the current one.
-    func addNew(_ context: ModelContext) {
+    /// If the calendar day rolled over since the run was built, rebuilds for the new day.
+    func addNew(_ context: ModelContext, markIfAtEnd: Bool = true) {
+        if Calendar.current.startOfDay(for: .now) != builtDay {
+            rebuild(context, keepPlace: false, markCurrent: markIfAtEnd)
+            return
+        }
         dropDeleted()
         let known = Set(entries.map(\.key))
         let fresh = articles(in: scope, context).filter { !known.contains($0.key) }
@@ -147,7 +154,7 @@ final class ReadingQueue {
         let wasAtEnd = isAtEnd
         let position = wasAtEnd ? entries.count : index + 1
         entries.insert(contentsOf: fresh.map { ReaderEntry(key: $0.key, article: $0) }, at: position)
-        if wasAtEnd { markCurrentRead() }
+        if wasAtEnd && markIfAtEnd { markCurrentRead() }
     }
 
     /// Removes articles whose source was unfollowed.
@@ -177,10 +184,35 @@ final class ReadingQueue {
         markCurrentRead()
     }
 
+    /// Goes straight to an article by its stable key, safe against concurrent insertions.
+    func jump(toKey key: String) {
+        guard let i = entries.firstIndex(where: { $0.key == key }) else { return }
+        jump(to: i)
+    }
+
+    /// Marks the currently visible article read (used when returning from a covering sheet).
+    func markCurrentReadIfNeeded() {
+        markCurrentRead()
+    }
+
     /// Marks an article read or unread from the list.
     func toggleRead(at i: Int) {
         guard entries.indices.contains(i), entries[i].article.isAlive else { return }
         toggleRead(entries[i].article)
+    }
+
+    /// Marks every unread article in the current view (Today, Yesterday or This Week) read.
+    func markScopeRead(_ context: ModelContext) {
+        let (start, end) = scope.range
+        let descriptor = FetchDescriptor<Article>(
+            predicate: #Predicate { $0.readAt == nil && $0.date >= start && $0.date < end })
+        let now = Date.now
+        for article in (try? context.fetch(descriptor)) ?? [] {
+            article.readAt = now
+        }
+        try? context.save()
+        index = entries.count
+        revision += 1
     }
 
     /// Marks every unread article read, in every view. The run stays, so you can still swipe back.
@@ -198,26 +230,38 @@ final class ReadingQueue {
     private func markCurrentRead() {
         guard let article = current else { return }
         if article.readAt == nil { article.readAt = .now }
-        if article.source?.alwaysFullText == true && article.fullTextHTML == nil && article.link != nil {
-            Task { await loadFullText(article) }
-        }
+        loadFullTextIfNeeded(article)
+    }
+
+    /// Triggers full-text extraction automatically when the article's source prefers it.
+    func loadFullTextIfNeeded(_ article: Article) {
+        guard article.isAlive,
+              article.source?.alwaysFullText == true,
+              article.fullTextHTML == nil,
+              article.link?.isHTTP == true else { return }
+        Task { await loadFullText(article) }
     }
 
     // MARK: - Actions on an article
 
     func toggleRead(_ article: Article) {
+        guard article.isAlive else { return }
         article.readAt = article.readAt == nil ? .now : nil
+        try? article.modelContext?.save()
     }
 
     func toggleSaved(_ article: Article) {
+        guard article.isAlive else { return }
         article.savedAt = article.savedAt == nil ? .now : nil
         try? article.modelContext?.save()
     }
 
     /// Switches between the feed's text and the full article, fetching it the first time.
     func toggleFullText(_ article: Article) async {
+        guard article.isAlive else { return }
         if article.fullTextHTML != nil {
             article.showsFullText.toggle()
+            try? article.modelContext?.save()
             revision += 1
         } else {
             await loadFullText(article)
@@ -225,32 +269,36 @@ final class ReadingQueue {
     }
 
     private func loadFullText(_ article: Article) async {
-        guard let link = article.link, !loadingFullText.contains(article.key) else { return }
-        loadingFullText.insert(article.key)
-        defer { loadingFullText.remove(article.key) }
+        guard article.isAlive,
+              let link = article.link, link.isHTTP,
+              !loadingFullText.contains(article.key) else { return }
+        let key = article.key
+        loadingFullText.insert(key)
+        defer { loadingFullText.remove(key) }
         guard let html = await FullTextLoader.shared.load(link), article.isAlive else {
             if article.isAlive { message = "Couldn't get the full article from \(link.host() ?? "the site")." }
             return
         }
         article.fullTextHTML = html
         article.showsFullText = true
+        try? article.modelContext?.save()
         revision += 1
     }
 
     // MARK: - Refreshing
 
-    func refresh(_ context: ModelContext) async {
+    func refresh(_ context: ModelContext, markIfAtEnd: Bool = true) async {
         guard !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
         await FeedService.refreshAll(context: context)
         UserDefaults.standard.set(Date.now.timeIntervalSince1970, forKey: Self.lastRefreshKey)
-        addNew(context)
+        addNew(context, markIfAtEnd: markIfAtEnd)
     }
 
     /// Checks feeds if it's been 15 minutes since the last check.
-    func refreshIfStale(_ context: ModelContext) async {
+    func refreshIfStale(_ context: ModelContext, markIfAtEnd: Bool = true) async {
         if let last = Self.lastRefresh, last > .now.addingTimeInterval(-15 * 60) { return }
-        await refresh(context)
+        await refresh(context, markIfAtEnd: markIfAtEnd)
     }
 }

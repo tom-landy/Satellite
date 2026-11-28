@@ -18,11 +18,14 @@ extension ParsedFeed {
     mutating func resolve(against base: URL) {
         func fix(_ url: URL?, _ against: URL) -> URL? {
             guard let url else { return nil }
-            if url.scheme != nil { return url }
-            return URL(string: url.relativeString, relativeTo: against)?.absoluteURL
+            let resolved = url.scheme != nil
+                ? url
+                : URL(string: url.relativeString, relativeTo: against)?.absoluteURL
+            guard let resolved, resolved.isHTTP else { return nil }
+            return resolved
         }
         siteURL = fix(siteURL, base)
-        if siteURL == nil, let scheme = base.scheme, let host = base.host {
+        if siteURL == nil, let scheme = base.scheme, let host = base.host, base.isHTTP {
             siteURL = URL(string: "\(scheme)://\(host)/")
         }
         iconURL = fix(iconURL, siteURL ?? base)
@@ -36,11 +39,20 @@ extension ParsedFeed {
 
     /// Fills in the fields derived from each item's HTML, and stable ids for items without one.
     mutating func finish() {
+        func safeHTTP(_ url: URL?) -> URL? {
+            guard let url else { return nil }
+            return url.scheme == nil || url.isHTTP ? url : nil
+        }
         title = title.htmlInlineText
         summary = summary.htmlPlainText
+        siteURL = safeHTTP(siteURL)
+        iconURL = safeHTTP(iconURL)
         var seen = Set<String>()
         items = items.compactMap { item in
             var item = item
+            item.link = safeHTTP(item.link)
+            item.imageURL = safeHTTP(item.imageURL)
+            item.audioURL = safeHTTP(item.audioURL)
             item.title = item.title.htmlInlineText
             let text = item.bodyHTML.htmlPlainText
             item.wordCount = HTMLText.wordCount(text)
@@ -60,11 +72,21 @@ extension ParsedFeed {
     }
 }
 
+enum FeedURL {
+    static func parse(_ string: String) -> URL? {
+        let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        return URL(string: trimmed)
+            ?? URL(string: trimmed.addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed) ?? "")
+    }
+}
+
 private final class XMLFeedParser: NSObject, XMLParserDelegate {
     private enum Kind { case unknown, rss, rdf, atom }
 
     private var kind = Kind.unknown
     private var feed = ParsedFeed()
+    private var feedAuthor = ""
     private var item: ParsedItem?
     private var stack: [String] = []
     private var text = ""
@@ -72,6 +94,8 @@ private final class XMLFeedParser: NSObject, XMLParserDelegate {
     /// Atom's type="xhtml" content arrives as XML elements, and some RSS feeds put
     /// unescaped HTML in descriptions; both are rebuilt into an HTML string.
     private var markupDepth: Int?
+    private var markupType: String?
+    private var markupHadChildren = false
 
     private static let markupContainers: Set<String> = [
         "title", "description", "summary", "content", "content:encoded", "subtitle", "media:description",
@@ -91,6 +115,11 @@ private final class XMLFeedParser: NSObject, XMLParserDelegate {
         // A feed that breaks partway (a stray HTML entity, a truncated download) still
         // gives whatever was read before the break.
         if !ok && delegate.feed.items.isEmpty { throw parser.parserError ?? FeedError.notAFeed }
+        if !delegate.feedAuthor.isEmpty {
+            for i in delegate.feed.items.indices where delegate.feed.items[i].author.isEmpty {
+                delegate.feed.items[i].author = delegate.feedAuthor
+            }
+        }
         return delegate.feed
     }
 
@@ -100,6 +129,7 @@ private final class XMLFeedParser: NSObject, XMLParserDelegate {
                 qualifiedName: String?, attributes: [String: String] = [:]) {
         let name = elementName.lowercased()
         if let depth = markupDepth, stack.count >= depth {
+            markupHadChildren = true
             stack.append(name)
             var tag = "<" + elementName
             for (key, value) in attributes.sorted(by: { $0.key < $1.key }) where !key.hasPrefix("xmlns") {
@@ -141,6 +171,8 @@ private final class XMLFeedParser: NSObject, XMLParserDelegate {
 
         if Self.markupContainers.contains(name) {
             markupDepth = stack.count
+            markupType = attributes["type"]?.lowercased()
+            markupHadChildren = false
         }
     }
 
@@ -163,38 +195,55 @@ private final class XMLFeedParser: NSObject, XMLParserDelegate {
             if !Self.voidElements.contains(name) { text += "</\(elementName)>" }
             return
         }
-        if markupDepth == stack.count { markupDepth = nil }
+        let closedMarkupType: String?
+        let closedHadChildren: Bool
+        if markupDepth == stack.count {
+            closedMarkupType = markupType
+            closedHadChildren = markupHadChildren
+            markupDepth = nil
+            markupType = nil
+            markupHadChildren = false
+        } else {
+            closedMarkupType = nil
+            closedHadChildren = false
+        }
         defer {
             stack.removeLast()
             text = ""
         }
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let parent = stack.dropLast().last ?? ""
+        let grandparent = stack.dropLast(2).last ?? ""
 
         if var current = item {
             let direct = parent == "item" || parent == "entry"
+            let isAtomPlainText = kind == .atom && !closedHadChildren && (closedMarkupType == nil || closedMarkupType == "text")
             switch name {
             case "item", "entry":
                 feed.items.append(current)
                 item = nil
                 return
             case "title" where direct: current.title = value
-            case "link" where direct && !value.isEmpty: current.link = Self.url(value)
+            case "link" where direct && !value.isEmpty: current.link = FeedURL.parse(value)
             case "guid", "id": if direct && !value.isEmpty { current.id = value }
-            case "pubdate", "published", "dc:date", "issued":
+            case "pubdate", "published", "dc:date", "issued" where direct:
                 if current.published == nil { current.published = FeedDates.parse(value) }
-            case "updated", "modified", "atom:updated", "dc:modified":
+            case "updated", "modified", "atom:updated", "dc:modified" where direct:
                 current.updated = FeedDates.parse(value)
-            case "name" where parent == "author":
+            case "name" where parent == "author" && (grandparent == "item" || grandparent == "entry"):
                 if current.author.isEmpty { current.author = value }
             case "author" where direct && !value.isEmpty && current.author.isEmpty:
                 current.author = Self.authorName(value)
-            case "dc:creator":
+            case "dc:creator" where direct:
                 if current.author.isEmpty { current.author = value }
             case "description", "summary":
-                if direct || current.summaryHTML.isEmpty { current.summaryHTML = value }
-            case "content:encoded", "content":
-                if !value.isEmpty { current.contentHTML = value }
+                if direct || current.summaryHTML.isEmpty {
+                    current.summaryHTML = isAtomPlainText ? HTMLText.plainTextToHTML(value) : value
+                }
+            case "content:encoded", "content" where direct:
+                if !value.isEmpty {
+                    current.contentHTML = isAtomPlainText ? HTMLText.plainTextToHTML(value) : value
+                }
             case "media:description":
                 if current.summaryHTML.isEmpty { current.summaryHTML = value }
             default:
@@ -207,13 +256,17 @@ private final class XMLFeedParser: NSObject, XMLParserDelegate {
         let top = parent == "channel" || parent == "feed"
         switch name {
         case "title" where top: feed.title = value
-        case "link" where top && !value.isEmpty: if feed.siteURL == nil { feed.siteURL = Self.url(value) }
+        case "link" where top && !value.isEmpty: if feed.siteURL == nil { feed.siteURL = FeedURL.parse(value) }
         case "description", "subtitle", "tagline":
             if top && feed.summary.isEmpty { feed.summary = value }
         case "url" where parent == "image":
-            if feed.iconURL == nil { feed.iconURL = Self.url(value) }
+            if feed.iconURL == nil { feed.iconURL = FeedURL.parse(value) }
         case "icon", "logo":
-            if top && feed.iconURL == nil { feed.iconURL = Self.url(value) }
+            if top && feed.iconURL == nil { feed.iconURL = FeedURL.parse(value) }
+        case "name" where parent == "author" && (grandparent == "feed" || grandparent == "channel"):
+            if feedAuthor.isEmpty { feedAuthor = value }
+        case "managingeditor" where top:
+            if feedAuthor.isEmpty && !value.isEmpty { feedAuthor = Self.authorName(value) }
         default:
             break
         }
@@ -225,22 +278,24 @@ private final class XMLFeedParser: NSObject, XMLParserDelegate {
         guard let href = attributes["href"] else { return }
         let rel = attributes["rel"] ?? "alternate"
         let type = attributes["type"]
+        let parent = stack.dropLast().last
         if item != nil {
+            guard parent == "item" || parent == "entry" else { return }
             switch rel {
             case "alternate":
-                if item?.link == nil || type == "text/html" { item?.link = Self.url(href) }
+                if item?.link == nil || type == "text/html" { item?.link = FeedURL.parse(href) }
             case "enclosure":
                 attach(href, type: type)
             default:
                 break
             }
-        } else if rel == "alternate", stack.dropLast().last == "feed" || stack.dropLast().last == "channel" {
-            if feed.siteURL == nil || type == "text/html" { feed.siteURL = Self.url(href) }
+        } else if rel == "alternate", parent == "feed" || parent == "channel" {
+            if feed.siteURL == nil || type == "text/html" { feed.siteURL = FeedURL.parse(href) }
         }
     }
 
     private func attach(_ raw: String?, type: String?) {
-        guard item != nil, let raw, let url = Self.url(raw) else { return }
+        guard item != nil, let raw, let url = FeedURL.parse(raw) else { return }
         let type = type ?? ""
         if type.hasPrefix("image/") || (type.isEmpty && Self.looksLikeImage(raw)) {
             if item?.imageURL == nil { item?.imageURL = url }
@@ -250,7 +305,7 @@ private final class XMLFeedParser: NSObject, XMLParserDelegate {
     }
 
     private func setImage(_ raw: String?, preferred: Bool) {
-        guard let raw, let url = Self.url(raw) else { return }
+        guard let raw, let url = FeedURL.parse(raw) else { return }
         if item != nil {
             if preferred || item?.imageURL == nil { item?.imageURL = url }
         } else if preferred || feed.iconURL == nil {
@@ -261,13 +316,6 @@ private final class XMLFeedParser: NSObject, XMLParserDelegate {
     private static func looksLikeImage(_ raw: String?) -> Bool {
         guard let path = raw.flatMap({ URL(string: $0) })?.path.lowercased() else { return false }
         return [".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif"].contains { path.hasSuffix($0) }
-    }
-
-    static func url(_ string: String) -> URL? {
-        let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        return URL(string: trimmed)
-            ?? URL(string: trimmed.addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed) ?? "")
     }
 
     /// RSS authors are often "email@example.com (Name)".

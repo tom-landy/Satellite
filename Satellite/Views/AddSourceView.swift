@@ -12,6 +12,7 @@ struct AddSourceView: View {
     @State private var searching = false
     @State private var adding: URL?
     @State private var error: String?
+    @State private var findTask: Task<Void, Never>?
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -75,7 +76,10 @@ struct AddSourceView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") {
+                        findTask?.cancel()
+                        dismiss()
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Find", action: find)
@@ -83,6 +87,7 @@ struct AddSourceView: View {
                 }
             }
             .onAppear { focused = true }
+            .onDisappear { findTask?.cancel() }
         }
     }
 
@@ -93,17 +98,22 @@ struct AddSourceView: View {
     private func find() {
         let input = address
         guard !input.trimmingCharacters(in: .whitespaces).isEmpty, !searching else { return }
+        findTask?.cancel()
         searching = true
         error = nil
         found = []
-        Task {
+        findTask = Task {
             defer { searching = false }
             do {
                 let results = try await FeedDiscovery.discover(input)
+                guard !Task.isCancelled else { return }
                 found = results
                 // One feed and nothing to choose: follow it straight away.
                 if results.count == 1, !isFollowed(results[0].url) { add(results[0]) }
+            } catch is CancellationError {
+                return
             } catch {
+                guard !Task.isCancelled else { return }
                 self.error = error.localizedDescription
             }
         }
@@ -115,7 +125,7 @@ struct AddSourceView: View {
             defer { adding = nil }
             do {
                 try await FeedService.add(feed.url, context: context)
-                queue.addNew(context)
+                queue.addNew(context, markIfAtEnd: false)
                 dismiss()
             } catch {
                 self.error = error.localizedDescription
