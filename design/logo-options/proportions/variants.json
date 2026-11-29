@@ -1,0 +1,92 @@
+[
+ {
+  "id": "orig",
+  "label": "Original",
+  "note": "Before the brief: 52%, the proportions you first chose.",
+  "span": 51.9,
+  "dish": 92,
+  "arm": 44,
+  "knob": 116
+ },
+ {
+  "id": "now",
+  "label": "Current",
+  "note": "The brief applied exactly: 74%, everything 103.",
+  "span": 73.6,
+  "dish": 103,
+  "arm": 103,
+  "knob": 130
+ },
+ {
+  "id": "a",
+  "label": "A. Original, a bit bigger",
+  "note": "The original proportions grown to 60%.",
+  "span": 60,
+  "dish": 92,
+  "arm": 44,
+  "knob": 116
+ },
+ {
+  "id": "b",
+  "label": "B. Original at 64%",
+  "note": "Same again at 64%. Bolder on the Home Screen.",
+  "span": 64,
+  "dish": 96,
+  "arm": 46,
+  "knob": 120
+ },
+ {
+  "id": "c",
+  "label": "C. Bigger knob",
+  "note": "64%, with a larger knob so the feed reads at a glance.",
+  "span": 64,
+  "dish": 96,
+  "arm": 46,
+  "knob": 144
+ },
+ {
+  "id": "d",
+  "label": "D. Fine needle",
+  "note": "64%, a thinner arm and a big knob: most like a real dish.",
+  "span": 64,
+  "dish": 92,
+  "arm": 36,
+  "knob": 140
+ },
+ {
+  "id": "e",
+  "label": "E. Light",
+  "note": "60%, lighter lines throughout. Calm, Orbit-like.",
+  "span": 60,
+  "dish": 84,
+  "arm": 40,
+  "knob": 112
+ },
+ {
+  "id": "f",
+  "label": "F. 68%, brief weight",
+  "note": "68% with the brief's 103 dish, but a thin arm.",
+  "span": 68,
+  "dish": 103,
+  "arm": 50,
+  "knob": 136
+ },
+ {
+  "id": "g",
+  "label": "G. 70%, brief weight",
+  "note": "Closest to the brief that still reads as a dish.",
+  "span": 70,
+  "dish": 103,
+  "arm": 52,
+  "knob": 140
+ },
+ {
+  "id": "h",
+  "label": "H. Heavy dish",
+  "note": "62%, a heavy dish and a slim arm: the bowl dominates.",
+  "span": 62,
+  "dish": 112,
+  "arm": 44,
+  "knob": 128
+ }
+]

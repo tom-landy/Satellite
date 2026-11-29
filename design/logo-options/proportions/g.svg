@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#23262D"/><stop offset="1" stop-color="#0C0D10"/></linearGradient>
+    <linearGradient id="fg" gradientUnits="userSpaceOnUse" x1="0" y1="154" x2="0" y2="870"><stop offset="0" stop-color="{{TOP}}"/><stop offset="1" stop-color="{{BOTTOM}}"/></linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="{{BOTTOM}}" stop-opacity="0.22"/><stop offset="1" stop-color="{{BOTTOM}}" stop-opacity="0"/></radialGradient>
+  </defs>
+  <g id="tile"><rect width="1024" height="1024" fill="url(#bg)"/><rect width="1024" height="1024" fill="url(#glow)"/></g>
+  <g id="mark">
+  <path d="M 800.4 716.8 A 348.7 348.7 0 0 1 307.2 223.6" fill="none" stroke="url(#fg)" stroke-width="103" stroke-linecap="round"/>
+  <path d="M 553.8 470.2 L 800.4 223.6" fill="none" stroke="url(#fg)" stroke-width="52" stroke-linecap="round"/>
+  <circle cx="800.4" cy="223.6" r="70" fill="url(#fg)"/>
+  </g>
+</svg>
