@@ -21,5 +21,8 @@
     <outline type="rss" text="Quanta Magazine (RSS)" xmlUrl="https://api.quantamagazine.org/feed/"/>
     <outline type="rss" text="Aeon (RSS)" xmlUrl="https://aeon.co/feed.rss"/>
     <outline type="rss" text="xkcd What If (Atom)" xmlUrl="https://what-if.xkcd.com/feed.atom"/>
+    <outline type="rss" text="512 Pixels (RSS)" xmlUrl="https://feedpress.me/512pixels"/>
+    <outline type="rss" text="MacStories (RSS)" xmlUrl="https://www.macstories.net/feed/"/>
+    <outline type="rss" text="The Enthusiast (Ghost)" xmlUrl="https://www.theenthusiast.net/rss/"/>
   </body>
 </opml>
