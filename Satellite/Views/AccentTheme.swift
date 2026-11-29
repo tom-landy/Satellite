@@ -161,12 +161,12 @@ struct LogoView: View {
         .accessibilityHidden(true)
     }
 
-    /// Half of Orbit's ring as a dish, an arm, and the feed dot at -45°, sized to the Warhound
-    /// brief: spans 74% of the tile, strokes 103 (10%), feed 130 across, centred. Matches
-    /// design/logo-template.svg.
+    /// Half of Orbit's ring as a dish, a fine needle, and the feed knob at -45°. Proportions
+    /// "D, fine needle": spans 64% of the tile, dish stroke 92, needle 36, knob 140, centred.
+    /// Matches design/logo-template.svg.
     static func parts(scale s: CGFloat) -> [Path] {
-        let cx = 560.3, cy = 463.7, r = 375.8
-        let stroke = 103.0, feed = 65.0
+        let cx = 546.3, cy = 477.7, r = 315.9
+        let dishStroke = 92.0, needle = 36.0, feed = 70.0
         func point(_ radius: Double, _ degrees: Double) -> CGPoint {
             let a = degrees * .pi / 180
             return CGPoint(x: (cx + radius * cos(a)) * s, y: (cy + radius * sin(a)) * s)
@@ -181,8 +181,8 @@ struct LogoView: View {
         arm.move(to: point(0, 0))
         arm.addLine(to: point(r, -45))
         return [
-            dish.strokedPath(StrokeStyle(lineWidth: stroke * s, lineCap: .round, lineJoin: .round)),
-            arm.strokedPath(StrokeStyle(lineWidth: stroke * s, lineCap: .round)),
+            dish.strokedPath(StrokeStyle(lineWidth: dishStroke * s, lineCap: .round, lineJoin: .round)),
+            arm.strokedPath(StrokeStyle(lineWidth: needle * s, lineCap: .round)),
             Path(ellipseIn: CGRect(x: point(r, -45).x - feed * s, y: point(r, -45).y - feed * s,
                                    width: feed * 2 * s, height: feed * 2 * s)),
         ]

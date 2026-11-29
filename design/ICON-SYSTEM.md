@@ -22,6 +22,10 @@ Make an app icon on a 1024×1024 canvas, as SVG, following these rules exactly.
   across (12%), large dots about 176 px (17%).
 - Get there by scaling the geometry about the centre, then setting strokes and dots to those
   sizes. Don't scale the whole mark uniformly, which makes strokes too heavy.
+- **Exception, Satellite:** its dish lost its look at 74% with a 103 px needle (the knob merged
+  into the arm). Satellite uses its own proportions instead: span 64%, dish stroke 92 (9%), needle
+  36, knob 140 across, centred. Check it with `tools/measure_icon.py --span 64 --stroke 9`.
+  A needle or other fine secondary line keeps its own weight rather than taking the main stroke.
 - Fill every part with the theme gradient: vertical linear, `gradientUnits="userSpaceOnUse"`,
   running from the mark's top edge (theme top colour) to its bottom edge (theme bottom colour).
   One gradient for the whole mark, with no second colour.

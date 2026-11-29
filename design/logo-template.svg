@@ -1,28 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#23262D"/>
-      <stop offset="1" stop-color="#0C0D10"/>
-    </linearGradient>
-    <linearGradient id="fg" gradientUnits="userSpaceOnUse" x1="0" y1="133" x2="0" y2="891">
-      <stop offset="0" stop-color="{{TOP}}"/>
-      <stop offset="1" stop-color="{{BOTTOM}}"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="{{BOTTOM}}" stop-opacity="0.22"/>
-      <stop offset="1" stop-color="{{BOTTOM}}" stop-opacity="0"/>
-    </radialGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#23262D"/><stop offset="1" stop-color="#0C0D10"/></linearGradient>
+    <linearGradient id="fg" gradientUnits="userSpaceOnUse" x1="0" y1="184" x2="0" y2="840"><stop offset="0" stop-color="{{TOP}}"/><stop offset="1" stop-color="{{BOTTOM}}"/></linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="{{BOTTOM}}" stop-opacity="0.22"/><stop offset="1" stop-color="{{BOTTOM}}" stop-opacity="0"/></radialGradient>
   </defs>
-  <g id="tile">
-  <rect width="1024" height="1024" fill="url(#bg)"/>
-  <rect width="1024" height="1024" fill="url(#glow)"/>
-  </g>
-  <!-- The dish: half of Orbit's ring (the half opposite its gap) with the feed where Orbit's satellite
-       sits, sized to the Warhound brief: span 74% (758 px), strokes 103 px (10%), knob 130 px across,
-       centred on the canvas. Dish centre (560.3, 463.7), radius 375.8; feed at -45 degrees. -->
+  <g id="tile"><rect width="1024" height="1024" fill="url(#bg)"/><rect width="1024" height="1024" fill="url(#glow)"/></g>
+  <!-- The dish: half of Orbit's ring (the half opposite its gap) with the feed where Orbit's
+       satellite sits. Proportions "D, fine needle": spans 64% of the canvas, dish stroke 92,
+       needle 36, knob 140 across, centred. Dish centre (546.3, 477.7), radius 315.9. -->
   <g id="mark">
-  <path d="M 826.0 729.4 A 375.8 375.8 0 0 1 294.6 198.0" fill="none" stroke="url(#fg)" stroke-width="103" stroke-linecap="round"/>
-  <path d="M 560.3 463.7 L 826.0 198.0" fill="none" stroke="url(#fg)" stroke-width="103" stroke-linecap="round"/>
-  <circle cx="826.0" cy="198.0" r="65" fill="url(#fg)"/>
+  <path d="M 769.7 701.1 A 315.9 315.9 0 0 1 322.9 254.3" fill="none" stroke="url(#fg)" stroke-width="92" stroke-linecap="round"/>
+  <path d="M 546.3 477.7 L 769.7 254.3" fill="none" stroke="url(#fg)" stroke-width="36" stroke-linecap="round"/>
+  <circle cx="769.7" cy="254.3" r="70" fill="url(#fg)"/>
   </g>
 </svg>

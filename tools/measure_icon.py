@@ -2,6 +2,7 @@
 """Measures an app icon's mark against the Warhound sizing brief.
 
     python3 tools/measure_icon.py path/to/icon-1024.png [more.png ...]
+    python3 tools/measure_icon.py --span 64 --stroke 9 icon.png    # an app's own targets
 
 The mark is every pixel that is clearly brighter than the dark tile (or, on a transparent icon,
 every opaque pixel). Reports the mark's span (the wider of its width and height, as a share of the
@@ -68,8 +69,18 @@ def measure(path: str) -> bool:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
+    args = sys.argv[1:]
+    for flag in ("--span", "--stroke"):
+        if flag in args:
+            i = args.index(flag)
+            value = float(args[i + 1])
+            if flag == "--span":
+                SPAN = value
+            else:
+                STROKE = value
+            del args[i:i + 2]
+    if not args:
         print(__doc__)
         sys.exit(2)
-    results = [measure(p) for p in sys.argv[1:]]
+    results = [measure(p) for p in args]
     sys.exit(0 if all(results) else 1)
