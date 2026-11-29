@@ -1,47 +1,38 @@
 import SwiftData
 import SwiftUI
 
-/// Everything you follow, plus Saved. Opened from the list button in the reader.
+private enum SourcesLayout: String {
+    case grid, list
+}
+
+/// Everything you follow, plus Saved and Browse Feeds — Orbit's 2-column artwork grid by default,
+/// with a one-tap toggle to compact list view.
 struct SourcesView: View {
     @Environment(ReadingQueue.self) private var queue
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @Environment(\.theme) private var theme
+    @AppStorage("sourcesLayout") private var layout: SourcesLayout = .grid
     @Query(sort: \Source.title) private var sources: [Source]
     @Query(filter: #Predicate<Article> { $0.savedAt != nil }) private var saved: [Article]
     @State private var path = NavigationPath()
     @State private var showsAdd = false
     @State private var showsImport = false
+    @State private var pendingUnfollow: Source?
+
+    private let gridColumns = [
+        GridItem(.flexible(), spacing: 14),
+        GridItem(.flexible(), spacing: 14),
+    ]
 
     var body: some View {
         NavigationStack(path: $path) {
-            List {
-                Section {
-                    NavigationLink {
-                        SavedView()
-                    } label: {
-                        Label("Saved", systemImage: "bookmark")
-                            .badge(saved.count)
-                    }
-                    NavigationLink {
-                        CuratedFeedsView()
-                    } label: {
-                        Label("Browse Feeds", systemImage: "newspaper")
-                    }
-                }
-                Section {
-                    ForEach(sources) { source in
-                        NavigationLink(value: source) { SourceRow(source: source) }
-                    }
-                    .onDelete { offsets in
-                        for i in offsets { FeedService.unfollow(sources[i], context: context) }
-                        queue.dropDeleted()
-                    }
-                } header: {
-                    Text("Following")
-                } footer: {
-                    if let last = ReadingQueue.lastRefresh {
-                        Text("Checked \(Text(last, style: .relative)) ago. Pull down to check now.")
-                    }
+            Group {
+                if layout == .grid {
+                    gridView
+                } else {
+                    listView
                 }
             }
             .navigationDestination(for: Source.self) { source in
@@ -49,9 +40,14 @@ struct SourcesView: View {
             }
             .navigationTitle("Sources")
             .navigationBarTitleDisplayMode(.inline)
-            .refreshable { await queue.refresh(context, markIfAtEnd: false) }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItemGroup(placement: .cancellationAction) {
+                    Button {
+                        withAnimation(.snappy) { layout = layout == .grid ? .list : .grid }
+                    } label: {
+                        Image(systemName: layout == .grid ? "list.bullet" : "square.grid.2x2")
+                    }
+                    .accessibilityLabel(layout == .grid ? "Show as List" : "Show as Grid")
                     Menu {
                         Button {
                             showsImport = true
@@ -77,7 +73,156 @@ struct SourcesView: View {
             }
             .sheet(isPresented: $showsAdd) { AddSourceView() }
             .sheet(isPresented: $showsImport) { ImportView() }
+            .confirmationDialog(
+                "Unfollow \(pendingUnfollow?.title ?? "")?",
+                isPresented: Binding(get: { pendingUnfollow != nil }, set: { if !$0 { pendingUnfollow = nil } }),
+                titleVisibility: .visible
+            ) {
+                Button("Unfollow", role: .destructive) {
+                    if let source = pendingUnfollow {
+                        pendingUnfollow = nil
+                        unfollow(source)
+                    }
+                }
+            } message: {
+                Text("Its articles are removed too, apart from any you've saved.")
+            }
         }
+    }
+
+    private var gridView: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                VStack(spacing: 10) {
+                    NavigationLink {
+                        SavedView()
+                    } label: {
+                        LibraryPillRow(
+                            symbol: "bookmark.fill",
+                            title: "Saved",
+                            detail: saved.isEmpty ? nil : "\(saved.count)"
+                        )
+                    }
+                    .buttonStyle(.plain)
+
+                    NavigationLink {
+                        CuratedFeedsView()
+                    } label: {
+                        LibraryPillRow(
+                            symbol: "newspaper.fill",
+                            title: "Browse Feeds",
+                            detail: "Starter list"
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                if sources.isEmpty {
+                    ContentUnavailableView(
+                        "No Sources Yet",
+                        systemImage: "dot.radiowaves.up.forward",
+                        description: Text("Tap Browse Feeds above to follow starter sites in one tap, or + to paste any website.")
+                    )
+                    .padding(.top, 24)
+                } else {
+                    LazyVGrid(columns: gridColumns, spacing: 18) {
+                        ForEach(sources) { source in
+                            let unread = unreadCount(for: source)
+                            NavigationLink(value: source) {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    SourceArtwork(source: source, unreadCount: unread)
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(source.title)
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(.primary)
+                                            .lineLimit(1)
+                                        Text(source.lastError ?? source.host)
+                                            .font(.caption)
+                                            .foregroundStyle(source.lastError != nil ? .orange : .secondary)
+                                            .lineLimit(1)
+                                    }
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .contextMenu {
+                                if unread > 0 {
+                                    Button {
+                                        FeedService.markAllRead(source)
+                                    } label: {
+                                        Label("Mark All as Read", systemImage: "checkmark.circle")
+                                    }
+                                }
+                                if let site = source.siteURL, site.isHTTP {
+                                    Button {
+                                        openURL(site)
+                                    } label: {
+                                        Label("Open Website", systemImage: "safari")
+                                    }
+                                }
+                                Button(role: .destructive) {
+                                    pendingUnfollow = source
+                                } label: {
+                                    Label("Unfollow", systemImage: "trash")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if let last = ReadingQueue.lastRefresh, !sources.isEmpty {
+                    Text("Checked \(Text(last, style: .relative)) ago. Pull down to check now.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.top, 4)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+            .padding(.bottom, 24)
+        }
+        .background(Color(.systemBackground))
+        .refreshable { await queue.refresh(context, markIfAtEnd: false) }
+    }
+
+    private var listView: some View {
+        List {
+            Section {
+                NavigationLink {
+                    SavedView()
+                } label: {
+                    Label("Saved", systemImage: "bookmark")
+                        .badge(saved.count)
+                }
+                NavigationLink {
+                    CuratedFeedsView()
+                } label: {
+                    Label("Browse Feeds", systemImage: "newspaper")
+                }
+            }
+            Section {
+                ForEach(sources) { source in
+                    NavigationLink(value: source) {
+                        SourceRow(source: source, unreadCount: unreadCount(for: source))
+                    }
+                }
+                .onDelete { offsets in
+                    for i in offsets { FeedService.unfollow(sources[i], context: context) }
+                    queue.dropDeleted()
+                }
+            } header: {
+                Text("Following")
+            } footer: {
+                if let last = ReadingQueue.lastRefresh {
+                    Text("Checked \(Text(last, style: .relative)) ago. Pull down to check now.")
+                }
+            }
+        }
+        .refreshable { await queue.refresh(context, markIfAtEnd: false) }
+    }
+
+    private func unreadCount(for source: Source) -> Int {
+        source.articles.reduce(0) { $0 + ($1.readAt == nil ? 1 : 0) }
     }
 
     private func unfollow(_ source: Source) {
@@ -91,8 +236,41 @@ struct SourcesView: View {
     }
 }
 
+/// Orbit-style rounded pill row at the top of the Sources grid (Saved, Browse Feeds).
+private struct LibraryPillRow: View {
+    let symbol: String
+    let title: String
+    let detail: String?
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(theme.color)
+                .frame(width: 22)
+            Text(title)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.primary)
+            Spacer()
+            if let detail {
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}
+
 struct SourceRow: View {
     let source: Source
+    var unreadCount = 0
 
     var body: some View {
         HStack(spacing: 12) {
@@ -112,6 +290,12 @@ struct SourceRow: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
+            }
+            Spacer(minLength: 8)
+            if unreadCount > 0 {
+                Text("\(unreadCount)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
             }
         }
     }

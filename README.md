@@ -17,10 +17,12 @@ Screenshots appear in `docs/screenshots` after running Actions → iOS build →
   the current view; Settings → Mark All as Read clears everything.
 - New articles found while you read go straight after the one on screen. Back after half an
   hour or more (or on a new day), you start a fresh run from the first unread article.
-- Start in seconds with curated starter feeds (News, Tech & Apple, Developers, Science & Ideas,
-  Comics & Fun) — one tap to follow from Sources → Browse Feeds or the empty screen. Or paste any
-  site's address and Satellite finds the feed (RSS, Atom, RSS 1.0 or JSON Feed), filtering out
-  WordPress comments and REST API endpoints. Import and export OPML.
+- Tap the grid button in the top bar for an Orbit-style visual grid of your sources (with unread
+  badges, long-press actions, and a toggle to compact list view). Start in seconds with curated
+  starter feeds (News, Tech & Apple, Developers, Science & Ideas, Comics & Fun) — one tap to
+  follow from Sources → Browse Feeds or the empty screen. Or paste any site's address and
+  Satellite finds the feed (RSS, Atom, RSS 1.0 or JSON Feed), filtering out WordPress comments and
+  REST API endpoints. Import and export OPML.
 - Feeds that only carry a summary: tap the page icon, or turn on Always Load Full Article for the
   source. Satellite fetches the HTML (capped and Content-Type checked) and keeps the text, using
   Mozilla's Readability on the phone with page scripts, iframes and remote assets blocked.

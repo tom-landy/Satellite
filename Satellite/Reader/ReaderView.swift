@@ -82,6 +82,7 @@ struct ReaderView: View {
             .accessibilityLabel("\(queue.scope.name), \(position). Choose what to show")
             .animation(.snappy, value: queue.index)
             Spacer(minLength: 8)
+            BarButton(symbol: "square.grid.2x2", label: "Sources") { sheet = .sources }
             BarButton(symbol: "list.bullet", label: "Article List") { sheet = .articles }
         }
         .padding(.horizontal, 6)
