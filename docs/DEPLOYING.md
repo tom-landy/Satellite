@@ -97,12 +97,12 @@ App Store version submission):
 
 | Product ID | Reference Name | Price (UK) |
 |---|---|---|
-| `com.warhound.satellite.tip.small` | Small Tip | £2.99 |
-| `com.warhound.satellite.tip.medium` | Medium Tip | £4.99 |
-| `com.warhound.satellite.tip.large` | Large Tip | £10.99 |
-| `com.warhound.satellite.tip.super` | Super Tip | £99.99 |
+| `com.warhound.satellite.tip.coffee` | Coffee | £2.99 |
+| `com.warhound.satellite.tip.sandwich` | Sandwich | £4.99 |
+| `com.warhound.satellite.tip.lunch` | Lunch | £10.99 |
+| `com.warhound.satellite.tip.dinner` | Dinner | £99.99 |
 
-For each product, add an English localization (e.g. Display Name **Small Tip**, Description
+For each product, add an English localization (e.g. Display Name **Coffee**, Description
 *Optional tip to support Satellite's development*) and attach a screenshot of Settings → Support
 Satellite for App Review.
 

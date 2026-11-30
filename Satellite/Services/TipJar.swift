@@ -12,14 +12,14 @@ final class TipJar {
     struct Tier: Identifiable {
         let id: String
         let title: String
-        let symbol: String
+        let emoji: String
     }
 
     static let tiers: [Tier] = [
-        Tier(id: "com.warhound.satellite.tip.small", title: "Small Tip", symbol: "cup.and.saucer"),
-        Tier(id: "com.warhound.satellite.tip.medium", title: "Medium Tip", symbol: "sparkles"),
-        Tier(id: "com.warhound.satellite.tip.large", title: "Large Tip", symbol: "star.fill"),
-        Tier(id: "com.warhound.satellite.tip.super", title: "Super Tip", symbol: "heart.fill"),
+        Tier(id: "com.warhound.satellite.tip.coffee", title: "Coffee", emoji: "☕"),
+        Tier(id: "com.warhound.satellite.tip.sandwich", title: "Sandwich", emoji: "🥪"),
+        Tier(id: "com.warhound.satellite.tip.lunch", title: "Lunch", emoji: "🍽️"),
+        Tier(id: "com.warhound.satellite.tip.dinner", title: "Dinner", emoji: "🍷"),
     ]
 
     private(set) var products: [Product] = []

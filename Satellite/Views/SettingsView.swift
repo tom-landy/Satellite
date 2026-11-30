@@ -219,9 +219,9 @@ private struct TipJarSection: View {
                         Task { await tipJar.purchase(product) }
                     } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: tier?.symbol ?? "heart.fill")
-                                .foregroundStyle(theme.color)
-                                .frame(width: 22)
+                            Text(tier?.emoji ?? "☕")
+                                .font(.body)
+                                .frame(width: 24)
                             Text(tier?.title ?? product.displayName)
                                 .foregroundStyle(.primary)
                             Spacer()
