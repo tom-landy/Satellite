@@ -29,8 +29,23 @@ enum ArticleRenderer {
     /// Links with this scheme are buttons inside the page, handled by the app.
     static let actionScheme = "satellite-action"
 
+    static func imageActionHref(for url: URL) -> String? {
+        guard url.isHTTP,
+              let encoded = url.absoluteString.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else { return nil }
+        return "\(actionScheme):image?\(encoded)"
+    }
+
+    static func imageURL(fromAction url: URL) -> URL? {
+        guard url.scheme == actionScheme else { return nil }
+        let prefix = "\(actionScheme):image?"
+        guard url.absoluteString.hasPrefix(prefix) else { return nil }
+        let encoded = String(url.absoluteString.dropFirst(prefix.count))
+        guard let raw = encoded.removingPercentEncoding, let target = URL(string: raw), target.isHTTP else { return nil }
+        return target
+    }
+
     static func html(for article: Article, style: ReaderStyle) -> String {
-        let body = clean(article.bodyHTML)
+        let body = clean(article.bodyHTML, baseURL: article.link)
         var meta: [String] = []
         if !article.author.isEmpty { meta.append(article.author.escapedHTML) }
         meta.append(article.date.articleDate.escapedHTML)
@@ -38,7 +53,12 @@ enum ArticleRenderer {
 
         var hero = ""
         if let image = article.imageURL, image.isHTTP, !bodyContainsImage(body, image: image) {
-            hero = "<figure class=\"hero\"><img src=\"\(image.absoluteString.escapedHTML)\" alt=\"\"></figure>"
+            let img = "<img src=\"\(image.absoluteString.escapedHTML)\" alt=\"\">"
+            if let href = imageActionHref(for: image) {
+                hero = "<figure class=\"hero\"><a class=\"img-zoom\" href=\"\(href.escapedHTML)\">\(img)</a></figure>"
+            } else {
+                hero = "<figure class=\"hero\">\(img)</figure>"
+            }
         }
 
         var notes = ""
@@ -106,6 +126,10 @@ enum ArticleRenderer {
     ].map { try! NSRegularExpression(pattern: $0, options: .caseInsensitive) }
 
     private static let imgTagPattern = try! NSRegularExpression(pattern: "<img\\b[^>]*>", options: .caseInsensitive)
+    private static let anchorOrImgPattern = try! NSRegularExpression(
+        pattern: "<a\\b[^>]*>|</a>|<img\\b[^>]*>", options: .caseInsensitive)
+    private static let pixelImgPattern = try! NSRegularExpression(
+        pattern: "\\b(?:width|height)\\s*=\\s*[\"']?[01][\"'\\s/>]", options: .caseInsensitive)
     private static let dataSrcPattern = try! NSRegularExpression(pattern: "\\s(?:data-src|data-lazy-src)\\s*=", options: .caseInsensitive)
     private static let existingSrcPattern = try! NSRegularExpression(
         pattern: "\\ssrc\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)", options: .caseInsensitive)
@@ -169,8 +193,9 @@ enum ArticleRenderer {
         return nil
     }
 
-    /// Strips what never belongs in a reading view and promotes lazy-loaded images.
-    private static func clean(_ html: String) -> String {
+    /// Strips what never belongs in a reading view, promotes lazy-loaded images, and wraps
+    /// standalone images in zoomable links (keeping JS disabled).
+    private static func clean(_ html: String, baseURL: URL?) -> String {
         var s = replaceVideoEmbeds(in: html)
         for regex in stripPatterns {
             s = HTMLText.replace(regex, in: s, with: "")
@@ -179,22 +204,71 @@ enum ArticleRenderer {
         // Strip the placeholder src first so HTML parsers don't ignore the promoted attribute.
         let ns = s as NSString
         let matches = imgTagPattern.matches(in: s, range: NSRange(location: 0, length: ns.length))
-        guard !matches.isEmpty else { return s }
+        if !matches.isEmpty {
+            var out = ""
+            var last = 0
+            for match in matches {
+                out += ns.substring(with: NSRange(location: last, length: match.range.location - last))
+                var tag = ns.substring(with: match.range)
+                let tagRange = NSRange(location: 0, length: (tag as NSString).length)
+                if dataSrcPattern.firstMatch(in: tag, range: tagRange) != nil {
+                    tag = HTMLText.replace(existingSrcPattern, in: tag, with: "")
+                    tag = HTMLText.replace(dataSrcPattern, in: tag, with: " src=")
+                }
+                out += tag
+                last = match.range.location + match.range.length
+            }
+            out += ns.substring(from: last)
+            s = out
+        }
+        return wrapZoomableImages(in: s, baseURL: baseURL)
+    }
+
+    private static func wrapZoomableImages(in html: String, baseURL: URL?) -> String {
+        let ns = html as NSString
+        let matches = anchorOrImgPattern.matches(in: html, range: NSRange(location: 0, length: ns.length))
+        guard !matches.isEmpty else { return html }
         var out = ""
         var last = 0
+        var linkDepth = 0
         for match in matches {
             out += ns.substring(with: NSRange(location: last, length: match.range.location - last))
-            var tag = ns.substring(with: match.range)
-            let tagRange = NSRange(location: 0, length: (tag as NSString).length)
-            if dataSrcPattern.firstMatch(in: tag, range: tagRange) != nil {
-                tag = HTMLText.replace(existingSrcPattern, in: tag, with: "")
-                tag = HTMLText.replace(dataSrcPattern, in: tag, with: " src=")
+            let token = ns.substring(with: match.range)
+            let lower = token.lowercased()
+            if lower.hasPrefix("</a") {
+                linkDepth = max(0, linkDepth - 1)
+                out += token
+            } else if lower.hasPrefix("<a") {
+                linkDepth += 1
+                out += token
+            } else if linkDepth == 0,
+                      let resolved = zoomableImageURL(in: token, baseURL: baseURL),
+                      let href = imageActionHref(for: resolved) {
+                out += "<a class=\"img-zoom\" href=\"\(href.escapedHTML)\">\(token)</a>"
+            } else {
+                out += token
             }
-            out += tag
             last = match.range.location + match.range.length
         }
         out += ns.substring(from: last)
         return out
+    }
+
+    private static func zoomableImageURL(in imgTag: String, baseURL: URL?) -> URL? {
+        let ns = imgTag as NSString
+        let range = NSRange(location: 0, length: ns.length)
+        if pixelImgPattern.firstMatch(in: imgTag, range: range) != nil { return nil }
+        guard let srcMatch = iframeSrcPattern.firstMatch(in: imgTag, range: range) else { return nil }
+        var raw = ""
+        for group in 1...3 where srcMatch.range(at: group).location != NSNotFound {
+            raw = ns.substring(with: srcMatch.range(at: group)).decodingHTMLEntities
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            break
+        }
+        guard !raw.isEmpty, !raw.hasPrefix("data:"),
+              let resolved = URL(string: raw, relativeTo: baseURL)?.absoluteURL,
+              resolved.isHTTP else { return nil }
+        return resolved
     }
 
     private static func hex(_ value: UInt32) -> String { String(format: "#%06X", value) }
@@ -231,6 +305,7 @@ enum ArticleRenderer {
         figure { margin-left: 0; margin-right: 0; }
         figure.hero { margin: 0 0 1.4em; }
         figure.hero img { width: 100%; }
+        a.img-zoom { text-decoration: none; }
         figure.video-card { margin: 0 0 1.2em; border-radius: 12px; overflow: hidden; background: var(--code); }
         figure.video-card a { display: block; text-decoration: none; }
         figure.video-card img { display: block; width: 100%; border-radius: 0; }

@@ -210,7 +210,11 @@ final class ArticlePageController: UIViewController, WKNavigationDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard let url = action.request.url else { return .allow }
         if url.scheme == ArticleRenderer.actionScheme {
-            if url.absoluteString.hasSuffix(":fulltext"), article.isAlive { onFullText(article) }
+            if url.absoluteString.hasSuffix(":fulltext"), article.isAlive {
+                onFullText(article)
+            } else if let imageURL = ArticleRenderer.imageURL(fromAction: url) {
+                present(ImageLightboxController(url: imageURL), animated: true)
+            }
             return .cancel
         }
         // Only allow initial/internal main-frame loads; block embedded subframe navigations.

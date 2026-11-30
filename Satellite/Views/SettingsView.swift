@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftData
 import SwiftUI
 
@@ -84,8 +85,10 @@ struct SettingsView: View {
                             Text("Every unread article is marked read, in every view. You can still swipe back to them, and saved articles stay in Saved.")
                         }
                 } footer: {
-                    Text("Marks every unread article read, in Today, Yesterday and This Week and older.")
+                    Text("Marks every unread article as read across all sources.")
                 }
+
+                TipJarSection()
 
                 Section("About") {
                     LabeledContent("Version", value: Self.version)
@@ -181,5 +184,73 @@ private struct Swatch: View {
         .buttonStyle(.plain)
         .accessibilityLabel(theme.name)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+private struct TipJarSection: View {
+    @Environment(\.theme) private var theme
+    private let tipJar = TipJar.shared
+
+    var body: some View {
+        Section {
+            if let thanks = tipJar.thankYouMessage {
+                Label(thanks, systemImage: "heart.fill")
+                    .foregroundStyle(theme.color)
+            }
+            if tipJar.isLoading && tipJar.products.isEmpty {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text("Loading tip options…")
+                        .foregroundStyle(.secondary)
+                }
+            } else if tipJar.products.isEmpty {
+                HStack {
+                    Text("Tips aren't available right now.")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Retry") {
+                        Task { await tipJar.loadProducts() }
+                    }
+                }
+            } else {
+                ForEach(tipJar.products, id: \.id) { product in
+                    let tier = tipJar.tier(for: product)
+                    Button {
+                        Task { await tipJar.purchase(product) }
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: tier?.symbol ?? "heart.fill")
+                                .foregroundStyle(theme.color)
+                                .frame(width: 22)
+                            Text(tier?.title ?? product.displayName)
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            if tipJar.purchasingID == product.id {
+                                ProgressView()
+                            } else {
+                                Text(product.displayPrice)
+                                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                                    .foregroundStyle(AccentTheme.onColor)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 5)
+                                    .background(theme.color, in: Capsule())
+                            }
+                        }
+                    }
+                    .disabled(tipJar.purchasingID != nil)
+                }
+            }
+        } header: {
+            Text("Support Satellite")
+        } footer: {
+            Text("Satellite is free with every feature included. Optional tips support independent development by Warhound.")
+        }
+        .task { await tipJar.loadProducts() }
+        .alert(tipJar.errorMessage ?? "", isPresented: Binding(
+            get: { tipJar.errorMessage != nil },
+            set: { if !$0 { tipJar.errorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        }
     }
 }

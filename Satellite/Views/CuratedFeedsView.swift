@@ -196,7 +196,11 @@ struct CuratedFeedsView: View {
             defer { adding.remove(feed.url) }
             do {
                 try await FeedService.add(feed.url, context: context)
-                queue.addNew(context, markIfAtEnd: false)
+                if queue.entries.allSatisfy({ $0.article.readAt == nil }) {
+                    queue.rebuild(context, keepPlace: false, markCurrent: false)
+                } else {
+                    queue.addNew(context, markIfAtEnd: false)
+                }
             } catch {
                 errorMessage = "Couldn't add \(feed.title): \(error.localizedDescription)"
             }

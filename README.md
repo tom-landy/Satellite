@@ -27,7 +27,8 @@ Screenshots appear in `docs/screenshots` after running Actions → iOS build →
 - Feeds that only carry a summary: tap the page icon, or turn on Always Load Full Article for the
   source. Satellite fetches the HTML (capped and Content-Type checked) and keeps the text, using
   Mozilla's Readability on the phone with page scripts, iframes and remote assets blocked.
-  YouTube and Vimeo embeds turn into clean clickable video cards. No server.
+  YouTube and Vimeo embeds turn into clean clickable video cards, and tapping any inline image
+  opens a full-screen pinch-to-zoom lightbox. No server.
 - Save articles to read again (searchable, kept even if you unfollow the source, and re-attached if
   you follow it again). Share, or open in Safari.
 - Checks feeds when opened (if it's been 15 minutes), when you pull down in Sources, and in the
@@ -37,12 +38,14 @@ Screenshots appear in `docs/screenshots` after running Actions → iOS build →
 - Orbit's ten colour themes and appearance choice, with matching app icons; San Francisco or
   New York for article text, at eight sizes on top of the iOS text size (keeping your scroll
   position when you change them).
+- Free with every feature included, plus an optional StoreKit 2 Tip Jar in Settings. No tracking
+  or data collection ([PRIVACY.md](PRIVACY.md)).
 
 The mark is a dish made from Orbit's own ring: the half opposite Orbit's gap, with the feed dot
 exactly where Orbit's satellite sits. All ten themes: `design/icon-themes.png`. The options that
 were considered are in `design/logo-options/`.
 
-Not built yet: a share extension ("Follow in Satellite" from Safari), folders, Spotlight, iPad layout tuning.
+Not built yet: a share extension ("Follow in Satellite" from Safari), folders, Spotlight, native iPad layout.
 
 ## Run on your Mac
 

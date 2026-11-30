@@ -85,6 +85,41 @@ zero third-party packages, `ITSAppUsesNonExemptEncryption = false`, privacy mani
    **Internal Testing → +**.
 4. Install the **TestFlight** app on the phone, accept the invite, tap **Install**.
 
+## Submitting 1.0 to the App Store
+
+Satellite 1.0 is configured as **iPhone-only** (`TARGETED_DEVICE_FAMILY = 1`), free with an
+optional StoreKit 2 Tip Jar and zero data collection.
+
+### 1. Create the 4 Tip Jar In-App Purchases (App Store Connect → Satellite → In-App Purchases)
+
+Create four **Consumable** products with these exact Product IDs (and attach all four to the 1.0
+App Store version submission):
+
+| Product ID | Reference Name | Price (UK) |
+|---|---|---|
+| `com.warhound.satellite.tip.small` | Small Tip | £2.99 |
+| `com.warhound.satellite.tip.medium` | Medium Tip | £4.99 |
+| `com.warhound.satellite.tip.large` | Large Tip | £10.99 |
+| `com.warhound.satellite.tip.super` | Super Tip | £99.99 |
+
+For each product, add an English localization (e.g. Display Name **Small Tip**, Description
+*Optional tip to support Satellite's development*) and attach a screenshot of Settings → Support
+Satellite for App Review.
+
+### 2. App Store Connect metadata
+
+- **Xcode Cloud Archive action:** under **Manage Workflows → Default → Archive – iOS**, set
+  **Deployment Preparation** to **TestFlight and App Store**.
+- **Privacy Policy URL:** `https://github.com/tom-landy/Satellite/blob/claude/focused-volta-9s1swz/PRIVACY.md`
+  (or any hosted copy of `PRIVACY.md`).
+- **App Privacy:** answer **Data Not Collected** (matches `Satellite/PrivacyInfo.xcprivacy`).
+- **App Review Notes** (copy-paste):
+  > Satellite is a standalone on-device RSS/Atom/JSON Feed reader with no accounts, servers, or
+  > tracking. Tap "Browse Starter Feeds" on the welcome screen to subscribe to sample feeds in
+  > one tap. `NSAllowsArbitraryLoads` is enabled because arbitrary third-party RSS feeds and site
+  > favicons across the open web still use HTTP. All features are free; the Tip Jar in Settings
+  > contains optional consumable tips only.
+
 ### If a build fails
 
 | Message | Fix |
@@ -97,5 +132,4 @@ zero third-party packages, `ITSAppUsesNonExemptEncryption = false`, privacy mani
 | Anything else | Copy the red lines from the failed step to me. |
 
 Privacy: the app ships a privacy manifest (`Satellite/PrivacyInfo.xcprivacy`) declaring no
-tracking and no data collected. In App Store Connect's App Privacy section, answer
-**Data Not Collected**.
+tracking and no data collected, plus a plain-English policy in `PRIVACY.md`.

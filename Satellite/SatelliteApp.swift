@@ -67,6 +67,7 @@ struct RootView: View {
                 if url.isFileURL { importFile = IdentifiedURL(url: url) }
             }
             .task {
+                TipJar.shared.startObservingTransactions()
                 if DemoData.isActive {
                     sheet = DemoData.apply(queue: queue, context: context)
                 } else {
@@ -74,9 +75,13 @@ struct RootView: View {
                     await queue.refresh(context)
                 }
             }
-            .onChange(of: sheet) { _, new in
+            .onChange(of: sheet) { old, new in
                 if new == nil && importFile == nil && !DemoData.isActive {
-                    queue.markCurrentReadIfNeeded()
+                    if old == .discover || old == .importFeeds {
+                        queue.rebuild(context, keepPlace: false)
+                    } else {
+                        queue.markCurrentReadIfNeeded()
+                    }
                 }
             }
             .onChange(of: importFile) { _, new in
