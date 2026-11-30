@@ -29,16 +29,19 @@ struct ArticleListView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 Picker("Show", selection: Binding(get: { queue.scope }, set: { queue.setScope($0, context) })) {
-                    ForEach(ReaderScope.allCases) { Text($0.name).tag($0) }
+                    ForEach(ReaderScope.allCases) { Text($0.shortName).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
 
                 if queue.entries.isEmpty {
-                    ContentUnavailableView("Nothing Here", systemImage: "tray",
-                                           description: Text("No articles \(queue.scope.phrase)."))
-                        .frame(maxHeight: .infinity)
+                    ContentUnavailableView(
+                        queue.scope == .unread ? "All Caught Up" : "Nothing Here",
+                        systemImage: queue.scope == .unread ? "checkmark.circle" : "tray",
+                        description: Text(queue.scope == .unread ? "No unread articles right now." : "No articles \(queue.scope.phrase).")
+                    )
+                    .frame(maxHeight: .infinity)
                 } else if displayedEntries.isEmpty {
                     ContentUnavailableView.search(text: searchText)
                         .frame(maxHeight: .infinity)
@@ -75,7 +78,7 @@ struct ArticleListView: View {
                     .refreshable { await queue.refresh(context, markIfAtEnd: false) }
                 }
             }
-            .navigationTitle(queue.unreadCount == 0 ? queue.scope.name : "\(queue.scope.name) · \(queue.unreadCount) Unread")
+            .navigationTitle(navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $searchText, prompt: "Search articles")
             .toolbar {
@@ -90,16 +93,29 @@ struct ArticleListView: View {
                         .disabled(queue.unreadCount == 0)
                 }
             }
-            .confirmationDialog("Mark all of \(queue.scope.name) as read?", isPresented: $confirmAll, titleVisibility: .visible) {
-                Button("Mark \(queue.scope.name) as Read", role: .destructive) {
+            .confirmationDialog(
+                queue.scope == .unread ? "Mark all unread articles as read?" : "Mark all of \(queue.scope.name) as read?",
+                isPresented: $confirmAll,
+                titleVisibility: .visible
+            ) {
+                Button(queue.scope == .unread ? "Mark All as Read" : "Mark \(queue.scope.name) as Read", role: .destructive) {
                     queue.markScopeRead(context)
                     dismiss()
                 }
             } message: {
-                Text("Every unread article \(queue.scope.phrase) is marked read. You can still swipe back to them.")
+                Text(queue.scope == .unread
+                     ? "Every unread article is marked read. You can still swipe back to them."
+                     : "Every unread article \(queue.scope.phrase) is marked read. You can still swipe back to them.")
             }
             .sheet(isPresented: $showsSources) { SourcesView() }
         }
+    }
+
+    private var navigationTitle: String {
+        if queue.scope == .unread {
+            return queue.unreadCount == 0 ? "Unread" : "\(queue.unreadCount) Unread"
+        }
+        return queue.unreadCount == 0 ? queue.scope.name : "\(queue.scope.name) · \(queue.unreadCount) Unread"
     }
 }
 

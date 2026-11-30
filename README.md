@@ -8,15 +8,16 @@ Screenshots appear in `docs/screenshots` after running Actions → iOS build →
 
 ## What it does
 
-- One screen. Swipe left for the next article, right to go back. The reader shows Today,
-  Yesterday or This Week (the last 7 days): tap the title in the top bar to switch. Each view
-  holds every article from that period, newest first, read or not, and opens at the first unread
-  one. "3 to go" counts the unread articles after the one on screen.
+- One screen. Swipe left for the next article, right to go back. The core feed is **Unread** —
+  every unread article from your sources, newest first, regardless of when it was published
+  (overnight posts never get hidden under "Yesterday"). Articles stay swipeable during your run so
+  swiping back always works. Tap the title in the top bar for optional **Today**, **Yesterday**, or
+  **This Week** breakdowns. "3 to go" counts the unread articles after the one on screen.
 - The list button shows the same view one line per article (read ones dimmed) with built-in
   search: tap to jump, swipe to mark read or unread, or save. Mark All as Read in the list clears
   the current view; Settings → Mark All as Read clears everything.
 - New articles found while you read go straight after the one on screen. Back after half an
-  hour or more (or on a new day), you start a fresh run from the first unread article.
+  hour or more, you start a fresh run from the first unread article (dropping what you already read).
 - Tap the grid button in the top bar for an Orbit-style visual grid of your sources (with unread
   badges, long-press actions, and a toggle to compact list view). Start in seconds with curated
   starter feeds (News, Tech & Apple, Developers, Science & Ideas, Comics & Fun) — one tap to

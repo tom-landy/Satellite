@@ -10,37 +10,49 @@ struct ReaderEntry: Identifiable {
     var id: String { key }
 }
 
-/// Which articles the reader swipes through.
+/// Which articles the reader swipes through. Unread is the core feed (every unread article,
+/// regardless of when it was published); Today, Yesterday and This Week are optional breakdowns.
 enum ReaderScope: String, CaseIterable, Identifiable {
-    case today, yesterday, week
+    case unread, today, yesterday, week
 
-    static let storageKey = "readerScope"
+    static let storageKey = "readerScopeV2"
     var id: String { rawValue }
 
     var name: String {
         switch self {
+        case .unread: "Unread"
         case .today: "Today"
         case .yesterday: "Yesterday"
         case .week: "This Week"
         }
     }
 
-    /// "from today", for sentences.
+    var shortName: String {
+        switch self {
+        case .unread: "Unread"
+        case .today: "Today"
+        case .yesterday: "Yesterday"
+        case .week: "Week"
+        }
+    }
+
+    /// "from today", for sentences in time-based views.
     var phrase: String {
         switch self {
+        case .unread: "unread"
         case .today: "from today"
         case .yesterday: "from yesterday"
         case .week: "from the last 7 days"
         }
     }
 
-    /// Start (inclusive) and end (exclusive). This Week is the last 7 days including today,
-    /// so it's never nearly empty on a Monday morning.
-    var range: (start: Date, end: Date) {
+    /// Start (inclusive) and end (exclusive) for time-based breakdowns; nil for the unified Unread feed.
+    var range: (start: Date, end: Date)? {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: .now)
         let farFuture = Date.distantFuture
         switch self {
+        case .unread: return nil
         case .today: return (today, farFuture)
         case .yesterday: return (calendar.date(byAdding: .day, value: -1, to: today)!, today)
         case .week: return (calendar.date(byAdding: .day, value: -6, to: today)!, farFuture)
@@ -48,10 +60,10 @@ enum ReaderScope: String, CaseIterable, Identifiable {
     }
 }
 
-/// The reader's run of articles: everything from today, yesterday or the last 7 days, newest
-/// first, read or not, swiped through one at a time. It opens at the first unread article, marks
-/// articles read as they're shown, and keeps them in place so swiping back always works. New
-/// articles found by a refresh go straight after the current one.
+/// The reader's run of articles: by default every unread article, newest first, swiped through
+/// one at a time (or optionally filtered to Today, Yesterday or This Week from the top menu).
+/// Articles are marked read as they're shown and stay in place during the run so swiping back
+/// always works. New articles found by a refresh go straight after the current one.
 @MainActor
 @Observable
 final class ReadingQueue {
@@ -64,7 +76,7 @@ final class ReadingQueue {
     private(set) var loadingFullText: Set<String> = []
     private(set) var isRefreshing = false
     private(set) var scope: ReaderScope =
-        ReaderScope(rawValue: UserDefaults.standard.string(forKey: ReaderScope.storageKey) ?? "") ?? .today
+        ReaderScope(rawValue: UserDefaults.standard.string(forKey: ReaderScope.storageKey) ?? "") ?? .unread
     private var builtDay = Calendar.current.startOfDay(for: .now)
     var message: String?
 
@@ -101,18 +113,28 @@ final class ReadingQueue {
     // MARK: - Building the run
 
     private func articles(in scope: ReaderScope, _ context: ModelContext) -> [Article] {
-        let (start, end) = scope.range
-        let descriptor = FetchDescriptor<Article>(
-            predicate: #Predicate { $0.date >= start && $0.date < end },
-            sortBy: [SortDescriptor(\.date, order: .reverse)])
+        let descriptor: FetchDescriptor<Article>
+        if let (start, end) = scope.range {
+            descriptor = FetchDescriptor<Article>(
+                predicate: #Predicate { $0.date >= start && $0.date < end },
+                sortBy: [SortDescriptor(\.date, order: .reverse)])
+        } else {
+            descriptor = FetchDescriptor<Article>(
+                predicate: #Predicate { $0.readAt == nil },
+                sortBy: [SortDescriptor(\.date, order: .reverse)])
+        }
         return (try? context.fetch(descriptor)) ?? []
     }
 
-    /// Unread articles in another view, for the caught-up page's suggestions.
+    /// Unread articles in a scope, for caught-up suggestions.
     func unreadCount(in scope: ReaderScope, _ context: ModelContext) -> Int {
-        let (start, end) = scope.range
-        let descriptor = FetchDescriptor<Article>(
-            predicate: #Predicate { $0.readAt == nil && $0.date >= start && $0.date < end })
+        let descriptor: FetchDescriptor<Article>
+        if let (start, end) = scope.range {
+            descriptor = FetchDescriptor<Article>(
+                predicate: #Predicate { $0.readAt == nil && $0.date >= start && $0.date < end })
+        } else {
+            descriptor = FetchDescriptor<Article>(predicate: #Predicate { $0.readAt == nil })
+        }
         return (try? context.fetchCount(descriptor)) ?? 0
     }
 
@@ -141,9 +163,9 @@ final class ReadingQueue {
     }
 
     /// Adds articles that aren't in the run yet, straight after the current one.
-    /// If the calendar day rolled over since the run was built, rebuilds for the new day.
+    /// For time-based views, rebuilds if the calendar day rolled over.
     func addNew(_ context: ModelContext, markIfAtEnd: Bool = true) {
-        if Calendar.current.startOfDay(for: .now) != builtDay {
+        if scope.range != nil, Calendar.current.startOfDay(for: .now) != builtDay {
             rebuild(context, keepPlace: false, markCurrent: markIfAtEnd)
             return
         }
@@ -201,18 +223,21 @@ final class ReadingQueue {
         toggleRead(entries[i].article)
     }
 
-    /// Marks every unread article in the current view (Today, Yesterday or This Week) read.
+    /// Marks every unread article in the current view read.
     func markScopeRead(_ context: ModelContext) {
-        let (start, end) = scope.range
-        let descriptor = FetchDescriptor<Article>(
-            predicate: #Predicate { $0.readAt == nil && $0.date >= start && $0.date < end })
-        let now = Date.now
-        for article in (try? context.fetch(descriptor)) ?? [] {
-            article.readAt = now
+        if let (start, end) = scope.range {
+            let descriptor = FetchDescriptor<Article>(
+                predicate: #Predicate { $0.readAt == nil && $0.date >= start && $0.date < end })
+            let now = Date.now
+            for article in (try? context.fetch(descriptor)) ?? [] {
+                article.readAt = now
+            }
+            try? context.save()
+            index = entries.count
+            revision += 1
+        } else {
+            markAllRead(context)
         }
-        try? context.save()
-        index = entries.count
-        revision += 1
     }
 
     /// Marks every unread article read, in every view. The run stays, so you can still swipe back.

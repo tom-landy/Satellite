@@ -54,13 +54,13 @@ struct ReaderView: View {
         HStack(spacing: 0) {
             BarButton(symbol: "gearshape", label: "Settings") { sheet = .settings }
             Spacer(minLength: 8)
-            // Tap the title to switch between Today, Yesterday and This Week.
+            // Tap the title for Unread (core feed) or a Today / Yesterday / This Week breakdown.
             Menu {
-                Picker("Show", selection: Binding(get: { queue.scope }, set: { queue.setScope($0, context) })) {
-                    ForEach(ReaderScope.allCases) { scope in
-                        Text(scope.name).tag(scope)
-                    }
-                }
+                scopeMenuItem(.unread)
+                Divider()
+                scopeMenuItem(.today)
+                scopeMenuItem(.yesterday)
+                scopeMenuItem(.week)
             } label: {
                 VStack(spacing: 1) {
                     Text(queue.current?.source?.title ?? "Satellite")
@@ -92,9 +92,25 @@ struct ReaderView: View {
         }
     }
 
-    /// "Today · 3 to go": unread articles after this one, so 0 means this is the last.
+    private func scopeMenuItem(_ option: ReaderScope) -> some View {
+        Button {
+            queue.setScope(option, context)
+        } label: {
+            if queue.scope == option {
+                Label(option.name, systemImage: "checkmark")
+            } else {
+                Text(option.name)
+            }
+        }
+    }
+
+    /// "3 to go" in the core Unread feed, or "Today · 3 to go" when viewing a day/week breakdown.
     private var position: String {
         if queue.isRefreshing && queue.isAtEnd { return "Checking for new articles…" }
+        if queue.scope == .unread {
+            if queue.isAtEnd { return "All caught up" }
+            return "\(queue.toGo) to go"
+        }
         if queue.isAtEnd { return "\(queue.scope.name) · all caught up" }
         return "\(queue.scope.name) · \(queue.toGo) to go"
     }
@@ -188,7 +204,7 @@ struct CaughtUpView: View {
     @Environment(ReadingQueue.self) private var queue
     @Environment(\.modelContext) private var context
     @Environment(\.theme) private var theme
-    @State private var otherCounts: [ReaderScope: Int] = [:]
+    @State private var unreadTotal = 0
 
     private var countsKey: String {
         "\(queue.scope.rawValue)-\(queue.revision)-\(queue.entries.count)-\(queue.isRefreshing)-\(sourceCount)"
@@ -204,7 +220,13 @@ struct CaughtUpView: View {
             Text("All Caught Up")
                 .font(.title2.bold())
             Group {
-                if queue.entries.isEmpty {
+                if queue.scope == .unread {
+                    if queue.entries.isEmpty {
+                        Text("Nothing unread from your ^[\(sourceCount) source](inflect: true).")
+                    } else {
+                        Text("You've read everything. Swipe back to reread.")
+                    }
+                } else if queue.entries.isEmpty {
                     Text("Nothing \(queue.scope.phrase) from your ^[\(sourceCount) source](inflect: true).")
                 } else {
                     Text("That's everything \(queue.scope.phrase). Swipe back to reread.")
@@ -231,12 +253,10 @@ struct CaughtUpView: View {
             .buttonStyle(.bordered)
             .disabled(queue.isRefreshing)
             .padding(.top, 4)
-            // Unread articles waiting in the other views.
-            ForEach(ReaderScope.allCases.filter { $0 != queue.scope }) { other in
-                if let count = otherCounts[other], count > 0 {
-                    Button("\(other.name): \(count) unread") { queue.setScope(other, context) }
-                        .font(.callout)
-                }
+            // When viewing a day/week breakdown, offer a 1-tap return if unread articles are waiting.
+            if queue.scope != .unread && unreadTotal > 0 {
+                Button("Back to Unread (\(unreadTotal) waiting)") { queue.setScope(.unread, context) }
+                    .font(.callout)
             }
             Spacer()
             Spacer()
@@ -244,11 +264,7 @@ struct CaughtUpView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(.systemBackground))
         .task(id: countsKey) {
-            var counts: [ReaderScope: Int] = [:]
-            for other in ReaderScope.allCases where other != queue.scope {
-                counts[other] = queue.unreadCount(in: other, context)
-            }
-            otherCounts = counts
+            unreadTotal = queue.scope == .unread ? 0 : queue.unreadCount(in: .unread, context)
         }
     }
 }

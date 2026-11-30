@@ -100,8 +100,7 @@ enum DemoData {
     /// Puts the app in the state a screenshot asks for. Returns the sheet to show, if any.
     static func apply(queue: ReadingQueue, context: ModelContext) -> ReaderSheet? {
         let defaults = UserDefaults.standard
-        // The samples span two days, so show This Week unless a screenshot asks for another view.
-        let scope = defaults.string(forKey: "demoScope").flatMap(ReaderScope.init(rawValue:)) ?? .week
+        let scope = defaults.string(forKey: "demoScope").flatMap(ReaderScope.init(rawValue:)) ?? .unread
         if queue.scope == scope { queue.rebuild(context, keepPlace: false) } else { queue.setScope(scope, context) }
         if defaults.bool(forKey: "demoEnd") {
             queue.jump(to: queue.entries.count)
