@@ -212,6 +212,12 @@ final class ReadingQueue {
         jump(to: i)
     }
 
+    /// Returns to the earliest unread article remaining in the current run.
+    func jumpToFirstUnread() {
+        guard let i = entries.firstIndex(where: { $0.article.isAlive && $0.article.readAt == nil }) else { return }
+        jump(to: i)
+    }
+
     /// Marks the currently visible article read (used when returning from a covering sheet).
     func markCurrentReadIfNeeded() {
         markCurrentRead()

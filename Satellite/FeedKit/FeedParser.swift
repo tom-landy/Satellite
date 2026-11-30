@@ -7,7 +7,7 @@ import FoundationXML
 enum FeedParser {
     /// `url` is the feed's own address, used to resolve relative links.
     static func parse(_ data: Data, url: URL? = nil) throws -> ParsedFeed {
-        var feed = JSONFeed.looksLikeJSON(data) ? try JSONFeed.parse(data) : try XMLFeedParser.parse(data)
+        var feed = JSONFeed.looksLikeJSON(data) ? try JSONFeed.parse(data) : try XMLFeedParser.parse(data, url: url)
         if let url { feed.resolve(against: url) }
         feed.finish()
         return feed
@@ -25,8 +25,8 @@ extension ParsedFeed {
             return resolved
         }
         siteURL = fix(siteURL, base)
-        if siteURL == nil, let scheme = base.scheme, let host = base.host, base.isHTTP {
-            siteURL = URL(string: "\(scheme)://\(host)/")
+        if siteURL == nil {
+            siteURL = base.originURL
         }
         iconURL = fix(iconURL, siteURL ?? base)
         for i in items.indices {
@@ -84,11 +84,14 @@ enum FeedURL {
 private final class XMLFeedParser: NSObject, XMLParserDelegate {
     private enum Kind { case unknown, rss, rdf, atom }
 
+    private let initialBase: URL?
     private var kind = Kind.unknown
     private var feed = ParsedFeed()
     private var feedAuthor = ""
     private var item: ParsedItem?
     private var stack: [String] = []
+    /// Tracks explicit `xml:base` inheritance per open XML element (nil when no `xml:base` is in scope).
+    private var explicitBaseStack: [URL?] = []
     private var text = ""
     /// Depth of the element whose children are being kept as HTML markup, if any.
     /// Atom's type="xhtml" content arrives as XML elements, and some RSS feeds put
@@ -104,8 +107,12 @@ private final class XMLFeedParser: NSObject, XMLParserDelegate {
         "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr",
     ]
 
-    static func parse(_ data: Data) throws -> ParsedFeed {
-        let delegate = XMLFeedParser()
+    init(baseURL: URL?) {
+        self.initialBase = baseURL
+    }
+
+    static func parse(_ data: Data, url: URL?) throws -> ParsedFeed {
+        let delegate = XMLFeedParser(baseURL: url)
         let parser = XMLParser(data: data)
         parser.delegate = delegate
         parser.shouldProcessNamespaces = false
@@ -123,11 +130,22 @@ private final class XMLFeedParser: NSObject, XMLParserDelegate {
         return delegate.feed
     }
 
-    private var inItem: Bool { item != nil }
+    private var currentExplicitBase: URL? { explicitBaseStack.last ?? nil }
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?,
                 qualifiedName: String?, attributes: [String: String] = [:]) {
         let name = elementName.lowercased()
+        var nextBase = currentExplicitBase
+        if let rawBase = attributes["xml:base"]?.trimmingCharacters(in: .whitespacesAndNewlines), !rawBase.isEmpty {
+            let parentBase = nextBase ?? initialBase
+            if let resolved = URL(string: rawBase, relativeTo: parentBase)?.absoluteURL, resolved.isHTTP {
+                nextBase = resolved
+            } else if let direct = FeedURL.parse(rawBase), direct.isHTTP {
+                nextBase = direct
+            }
+        }
+        explicitBaseStack.append(nextBase)
+
         if let depth = markupDepth, stack.count >= depth {
             markupHadChildren = true
             stack.append(name)
@@ -141,15 +159,16 @@ private final class XMLFeedParser: NSObject, XMLParserDelegate {
         stack.append(name)
         text = ""
 
+        if stack.count == 1 {
+            switch name {
+            case "rss", "channel": kind = .rss
+            case "rdf:rdf": kind = .rdf
+            case "feed": kind = .atom
+            default: break
+            }
+        }
+
         switch name {
-        case "rss":
-            kind = .rss
-        case "rdf:rdf":
-            kind = .rdf
-        case "feed":
-            if kind == .unknown { kind = .atom }
-        case "channel":
-            if kind == .unknown { kind = .rss }
         case "item", "entry":
             item = ParsedItem()
             if let about = attributes["rdf:about"] { item?.id = about }
@@ -192,6 +211,7 @@ private final class XMLFeedParser: NSObject, XMLParserDelegate {
         let name = elementName.lowercased()
         if let depth = markupDepth, stack.count > depth {
             stack.removeLast()
+            explicitBaseStack.removeLast()
             if !Self.voidElements.contains(name) { text += "</\(elementName)>" }
             return
         }
@@ -209,6 +229,7 @@ private final class XMLFeedParser: NSObject, XMLParserDelegate {
         }
         defer {
             stack.removeLast()
+            explicitBaseStack.removeLast()
             text = ""
         }
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -224,7 +245,7 @@ private final class XMLFeedParser: NSObject, XMLParserDelegate {
                 item = nil
                 return
             case "title" where direct: current.title = value
-            case "link" where direct && !value.isEmpty: current.link = FeedURL.parse(value)
+            case "link" where direct && !value.isEmpty: current.link = resolveURL(value)
             case "guid", "id": if direct && !value.isEmpty { current.id = value }
             case "pubdate", "published", "dc:date", "issued":
                 if direct && current.published == nil { current.published = FeedDates.parse(value) }
@@ -256,13 +277,13 @@ private final class XMLFeedParser: NSObject, XMLParserDelegate {
         let top = parent == "channel" || parent == "feed"
         switch name {
         case "title" where top: feed.title = value
-        case "link" where top && !value.isEmpty: if feed.siteURL == nil { feed.siteURL = FeedURL.parse(value) }
+        case "link" where top && !value.isEmpty: if feed.siteURL == nil { feed.siteURL = resolveURL(value) }
         case "description", "subtitle", "tagline":
             if top && feed.summary.isEmpty { feed.summary = value }
         case "url" where parent == "image":
-            if feed.iconURL == nil { feed.iconURL = FeedURL.parse(value) }
+            if feed.iconURL == nil { feed.iconURL = resolveURL(value) }
         case "icon", "logo":
-            if top && feed.iconURL == nil { feed.iconURL = FeedURL.parse(value) }
+            if top && feed.iconURL == nil { feed.iconURL = resolveURL(value) }
         case "name" where parent == "author" && (grandparent == "feed" || grandparent == "channel"):
             if feedAuthor.isEmpty { feedAuthor = value }
         case "managingeditor" where top:
@@ -274,6 +295,15 @@ private final class XMLFeedParser: NSObject, XMLParserDelegate {
 
     // MARK: - Helpers
 
+    private func resolveURL(_ raw: String) -> URL? {
+        guard let parsed = FeedURL.parse(raw) else { return nil }
+        if parsed.scheme != nil { return parsed }
+        if let base = currentExplicitBase {
+            return URL(string: parsed.relativeString, relativeTo: base)?.absoluteURL
+        }
+        return parsed
+    }
+
     private func atomLink(_ attributes: [String: String]) {
         guard let href = attributes["href"] else { return }
         let rel = attributes["rel"] ?? "alternate"
@@ -283,19 +313,19 @@ private final class XMLFeedParser: NSObject, XMLParserDelegate {
             guard parent == "item" || parent == "entry" else { return }
             switch rel {
             case "alternate":
-                if item?.link == nil || type == "text/html" { item?.link = FeedURL.parse(href) }
+                if item?.link == nil || type == "text/html" { item?.link = resolveURL(href) }
             case "enclosure":
                 attach(href, type: type)
             default:
                 break
             }
         } else if rel == "alternate", parent == "feed" || parent == "channel" {
-            if feed.siteURL == nil || type == "text/html" { feed.siteURL = FeedURL.parse(href) }
+            if feed.siteURL == nil || type == "text/html" { feed.siteURL = resolveURL(href) }
         }
     }
 
     private func attach(_ raw: String?, type: String?) {
-        guard item != nil, let raw, let url = FeedURL.parse(raw) else { return }
+        guard item != nil, let raw, let url = resolveURL(raw) else { return }
         let type = type ?? ""
         if type.hasPrefix("image/") || (type.isEmpty && Self.looksLikeImage(raw)) {
             if item?.imageURL == nil { item?.imageURL = url }
@@ -305,7 +335,7 @@ private final class XMLFeedParser: NSObject, XMLParserDelegate {
     }
 
     private func setImage(_ raw: String?, preferred: Bool) {
-        guard let raw, let url = FeedURL.parse(raw) else { return }
+        guard let raw, let url = resolveURL(raw) else { return }
         if item != nil {
             if preferred || item?.imageURL == nil { item?.imageURL = url }
         } else if preferred || feed.iconURL == nil {

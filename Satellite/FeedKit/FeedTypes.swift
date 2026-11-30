@@ -36,6 +36,7 @@ enum FeedError: LocalizedError, Equatable {
     case http(Int)
     case noFeedFound
     case badAddress
+    case responseTooLarge
 
     var errorDescription: String? {
         switch self {
@@ -43,6 +44,7 @@ enum FeedError: LocalizedError, Equatable {
         case .http(let code): "The site answered with an error (\(code))."
         case .noFeedFound: "Couldn't find a feed on this site."
         case .badAddress: "That doesn't look like a web address."
+        case .responseTooLarge: "The site sent more data than Satellite can safely read."
         }
     }
 }
@@ -109,5 +111,16 @@ extension URL {
     var isHTTP: Bool {
         guard let scheme = scheme?.lowercased() else { return false }
         return scheme == "http" || scheme == "https"
+    }
+
+    /// Scheme, host, and optional explicit port with root path (e.g. `http://localhost:8080/`).
+    var originURL: URL? {
+        guard isHTTP, let scheme, let host else { return nil }
+        var components = URLComponents()
+        components.scheme = scheme
+        components.host = host
+        components.port = port
+        components.path = "/"
+        return components.url
     }
 }

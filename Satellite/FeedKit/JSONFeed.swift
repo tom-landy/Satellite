@@ -17,75 +17,88 @@ enum JSONFeed {
         guard let doc = try? JSONDecoder().decode(Document.self, from: data),
               doc.version?.contains("jsonfeed") == true else { throw FeedError.notAFeed }
         var feed = ParsedFeed()
-        feed.title = doc.title ?? ""
-        feed.siteURL = doc.home_page_url.flatMap(FeedURL.parse)
-        feed.summary = doc.description ?? ""
-        feed.iconURL = (doc.icon ?? doc.favicon).flatMap(FeedURL.parse)
-        let feedAuthor = doc.authors?.first?.name ?? doc.author?.name ?? ""
-        feed.items = (doc.items ?? []).map { entry in
+        feed.title = doc.title?.value ?? ""
+        feed.siteURL = doc.home_page_url?.value.flatMap(FeedURL.parse)
+        feed.summary = doc.description?.value ?? ""
+        feed.iconURL = (doc.icon?.value ?? doc.favicon?.value).flatMap(FeedURL.parse)
+        let feedAuthor = doc.authors?.value?.compactMap { $0.value?.name?.value }.first
+            ?? doc.author?.value?.name?.value ?? ""
+        feed.items = (doc.items?.value ?? []).compactMap(\.value).map { entry in
             var item = ParsedItem()
             item.id = entry.id?.value ?? ""
-            item.title = entry.title ?? ""
-            item.link = (entry.url ?? entry.external_url).flatMap(FeedURL.parse)
-            item.author = entry.authors?.first?.name ?? entry.author?.name ?? feedAuthor
-            item.published = entry.date_published.flatMap(FeedDates.parse)
-            item.updated = entry.date_modified.flatMap(FeedDates.parse)
-            if let html = entry.content_html, !html.isEmpty {
+            item.title = entry.title?.value ?? ""
+            item.link = (entry.url?.value ?? entry.external_url?.value).flatMap(FeedURL.parse)
+            item.author = entry.authors?.value?.compactMap { $0.value?.name?.value }.first
+                ?? entry.author?.value?.name?.value ?? feedAuthor
+            item.published = entry.date_published?.value.flatMap(FeedDates.parse)
+            item.updated = entry.date_modified?.value.flatMap(FeedDates.parse)
+            if let html = entry.content_html?.value, !html.isEmpty {
                 item.contentHTML = html
-            } else if let text = entry.content_text, !text.isEmpty {
+            } else if let text = entry.content_text?.value, !text.isEmpty {
                 item.contentHTML = HTMLText.plainTextToHTML(text)
             }
-            if let summary = entry.summary, !summary.isEmpty {
+            if let summary = entry.summary?.value, !summary.isEmpty {
                 item.summaryHTML = HTMLText.plainTextToHTML(summary)
             }
-            item.imageURL = (entry.image ?? entry.banner_image).flatMap(FeedURL.parse)
-            item.audioURL = entry.attachments?.first { $0.mime_type?.hasPrefix("audio/") == true && $0.url != nil }
-                .flatMap { $0.url.flatMap(FeedURL.parse) }
+            item.imageURL = (entry.image?.value ?? entry.banner_image?.value).flatMap(FeedURL.parse)
+            item.audioURL = entry.attachments?.value?.compactMap(\.value)
+                .first { $0.mime_type?.value?.hasPrefix("audio/") == true && $0.url?.value != nil }
+                .flatMap { $0.url?.value.flatMap(FeedURL.parse) }
             return item
         }
         return feed
     }
 
-    // Field names match the spec, hence the snake case.
+    // Field names match the spec, hence the snake case. Lossy wrappers prevent a single malformed
+    // field or item from causing the entire feed to be rejected.
     private struct Document: Decodable {
         var version: String?
-        var title: String?
-        var home_page_url: String?
-        var description: String?
-        var icon: String?
-        var favicon: String?
-        var author: Author?
-        var authors: [Author]?
-        var items: [Item]?
+        var title: LooseString?
+        var home_page_url: LossyDecodable<String>?
+        var description: LooseString?
+        var icon: LossyDecodable<String>?
+        var favicon: LossyDecodable<String>?
+        var author: LossyDecodable<Author>?
+        var authors: LossyDecodable<[LossyDecodable<Author>]>?
+        var items: LossyDecodable<[LossyDecodable<Item>]>?
     }
 
     private struct Item: Decodable {
         var id: LooseString?
-        var url: String?
-        var external_url: String?
-        var title: String?
-        var content_html: String?
-        var content_text: String?
-        var summary: String?
-        var image: String?
-        var banner_image: String?
-        var date_published: String?
-        var date_modified: String?
-        var author: Author?
-        var authors: [Author]?
-        var attachments: [Attachment]?
+        var url: LossyDecodable<String>?
+        var external_url: LossyDecodable<String>?
+        var title: LooseString?
+        var content_html: LossyDecodable<String>?
+        var content_text: LossyDecodable<String>?
+        var summary: LooseString?
+        var image: LossyDecodable<String>?
+        var banner_image: LossyDecodable<String>?
+        var date_published: LossyDecodable<String>?
+        var date_modified: LossyDecodable<String>?
+        var author: LossyDecodable<Author>?
+        var authors: LossyDecodable<[LossyDecodable<Author>]>?
+        var attachments: LossyDecodable<[LossyDecodable<Attachment>]>?
     }
 
     private struct Author: Decodable {
-        var name: String?
+        var name: LooseString?
     }
 
     private struct Attachment: Decodable {
-        var url: String?
-        var mime_type: String?
+        var url: LossyDecodable<String>?
+        var mime_type: LossyDecodable<String>?
     }
 
-    /// Some feeds use numbers for ids, which the spec says should be strings.
+    /// Decodes a value if well-typed, or nil if malformed, without failing the enclosing container.
+    private struct LossyDecodable<T: Decodable>: Decodable {
+        var value: T?
+        init(from decoder: Decoder) throws {
+            let c = try decoder.singleValueContainer()
+            value = try? c.decode(T.self)
+        }
+    }
+
+    /// Some feeds use numbers for ids or titles; convert cleanly instead of failing the item.
     private struct LooseString: Decodable {
         var value: String
         init(from decoder: Decoder) throws {
@@ -94,8 +107,10 @@ enum JSONFeed {
                 value = s
             } else if let i = try? c.decode(Int.self) {
                 value = String(i)
+            } else if let d = try? c.decode(Double.self) {
+                value = String(d)
             } else {
-                value = String(try c.decode(Double.self))
+                value = ""
             }
         }
     }

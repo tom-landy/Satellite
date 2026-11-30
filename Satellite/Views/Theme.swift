@@ -61,9 +61,9 @@ final class IconCache {
     static func candidateURLs(iconURL: URL?, siteURL: URL?) -> [URL] {
         var urls: [URL] = []
         if let iconURL, iconURL.isHTTP { urls.append(iconURL) }
-        if let base = siteURL, let scheme = base.scheme, let rawHost = base.host, base.isHTTP {
+        if let origin = siteURL?.originURL {
             for path in ["apple-touch-icon.png", "apple-touch-icon-precomposed.png", "favicon.ico"] {
-                if let url = URL(string: "\(scheme)://\(rawHost)/\(path)") { urls.append(url) }
+                if let url = URL(string: path, relativeTo: origin)?.absoluteURL { urls.append(url) }
             }
         }
         return urls

@@ -2,7 +2,7 @@ import SwiftData
 import SwiftUI
 
 enum ReaderSheet: String, Identifiable {
-    case articles, sources, settings, addSource, importFeeds, discover
+    case articles, sources, settings, addSource, importFeeds, discover, saved
     var id: String { rawValue }
 }
 
@@ -108,10 +108,14 @@ struct ReaderView: View {
     private var position: String {
         if queue.isRefreshing && queue.isAtEnd { return "Checking for new articles…" }
         if queue.scope == .unread {
-            if queue.isAtEnd { return "All caught up" }
+            if queue.isAtEnd {
+                return queue.unreadCount > 0 ? "\(queue.unreadCount) unread earlier" : "All caught up"
+            }
             return "\(queue.toGo) to go"
         }
-        if queue.isAtEnd { return "\(queue.scope.name) · all caught up" }
+        if queue.isAtEnd {
+            return queue.unreadCount > 0 ? "\(queue.scope.name) · \(queue.unreadCount) unread earlier" : "\(queue.scope.name) · all caught up"
+        }
         return "\(queue.scope.name) · \(queue.toGo) to go"
     }
 }
@@ -206,8 +210,10 @@ struct CaughtUpView: View {
     @Environment(\.theme) private var theme
     @State private var unreadTotal = 0
 
+    private var skippedUnread: Int { queue.unreadCount }
+
     private var countsKey: String {
-        "\(queue.scope.rawValue)-\(queue.revision)-\(queue.entries.count)-\(queue.isRefreshing)-\(sourceCount)"
+        "\(queue.scope.rawValue)-\(queue.revision)-\(queue.entries.count)-\(skippedUnread)-\(queue.isRefreshing)-\(sourceCount)"
     }
 
     var body: some View {
@@ -217,10 +223,16 @@ struct CaughtUpView: View {
                 .frame(width: 80, height: 80)
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .shadow(color: theme.color.opacity(0.3), radius: 16, y: 5)
-            Text("All Caught Up")
+            Text(skippedUnread > 0 ? "End of the Run" : "All Caught Up")
                 .font(.title2.bold())
             Group {
-                if queue.scope == .unread {
+                if skippedUnread > 0 {
+                    if queue.scope == .unread {
+                        Text("You still have ^[\(skippedUnread) unread article](inflect: true) earlier in this run.")
+                    } else {
+                        Text("You still have ^[\(skippedUnread) unread article](inflect: true) \(queue.scope.phrase) earlier in this run.")
+                    }
+                } else if queue.scope == .unread {
                     if queue.entries.isEmpty {
                         Text("Nothing unread from your ^[\(sourceCount) source](inflect: true).")
                     } else {
@@ -241,6 +253,12 @@ struct CaughtUpView: View {
                     .font(.footnote)
                     .foregroundStyle(.tertiary)
             }
+            if skippedUnread > 0 {
+                Button("Jump to First Unread") { queue.jumpToFirstUnread() }
+                    .buttonStyle(.borderedProminent)
+                    .foregroundStyle(AccentTheme.onColor)
+                    .padding(.top, 4)
+            }
             Button {
                 Task { await queue.refresh(context) }
             } label: {
@@ -252,7 +270,7 @@ struct CaughtUpView: View {
             }
             .buttonStyle(.bordered)
             .disabled(queue.isRefreshing)
-            .padding(.top, 4)
+            .padding(.top, skippedUnread > 0 ? 0 : 4)
             // When viewing a day/week breakdown, offer a 1-tap return if unread articles are waiting.
             if queue.scope != .unread && unreadTotal > 0 {
                 Button("Back to Unread (\(unreadTotal) waiting)") { queue.setScope(.unread, context) }
@@ -273,6 +291,7 @@ struct CaughtUpView: View {
 struct EmptySourcesView: View {
     @Binding var sheet: ReaderSheet?
     @Environment(\.theme) private var theme
+    @Query(filter: #Predicate<Article> { $0.savedAt != nil }) private var saved: [Article]
 
     var body: some View {
         ContentUnavailableView {
@@ -289,6 +308,13 @@ struct EmptySourcesView: View {
                 .foregroundStyle(AccentTheme.onColor)
             Button("Add a Site") { sheet = .addSource }
             Button("Import from Another App") { sheet = .importFeeds }
+            if !saved.isEmpty {
+                Button {
+                    sheet = .saved
+                } label: {
+                    Label("Saved (\(saved.count))", systemImage: "bookmark")
+                }
+            }
         }
     }
 }

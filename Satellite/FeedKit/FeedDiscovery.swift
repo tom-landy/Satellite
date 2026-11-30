@@ -68,13 +68,17 @@ enum FeedDiscovery {
             if !verified.isEmpty { return verified }
         }
 
-        guard let scheme = finalURL.scheme, let host = finalURL.host,
-              let root = URL(string: "\(scheme)://\(host)/") else { throw FeedError.noFeedFound }
-        // Try the page's own path first (example.com/blog/feed), then the site root.
+        guard let host = finalURL.host,
+              let root = finalURL.originURL else { throw FeedError.noFeedFound }
+        // Try the page's own path first (example.com:8080/blog/feed), then the site root.
         var bases = [root]
-        if finalURL.path.count > 1 {
-            let dir = finalURL.absoluteString.hasSuffix("/") ? finalURL : finalURL.appendingPathComponent("")
-            bases.insert(dir, at: 0)
+        if finalURL.path.count > 1, var comps = URLComponents(url: finalURL, resolvingAgainstBaseURL: true) {
+            comps.query = nil
+            comps.fragment = nil
+            if !comps.path.hasSuffix("/") { comps.path += "/" }
+            if let dir = comps.url, dir != root {
+                bases.insert(dir, at: 0)
+            }
         }
         var candidates: [URL] = []
         var seen = Set<URL>()

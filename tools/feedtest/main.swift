@@ -230,5 +230,120 @@ if let feeds = try? OPML.parse(Data(emptyTitleOPML.utf8)) {
     check(false, "opml empty title parse")
 }
 
+// Atom xml:base inheritance preserves nested article paths
+do {
+    let xmlBaseAtom = """
+    <?xml version="1.0" encoding="utf-8"?>
+    <feed xmlns="http://www.w3.org/2005/Atom" xml:base="https://example.com/blog/">
+      <title>Base Blog</title>
+      <entry xml:base="2026/">
+        <id>e-base-1</id>
+        <title>Nested Post</title>
+        <link rel="alternate" href="post-1"/>
+      </entry>
+      <entry>
+        <id>e-base-2</id>
+        <title>Direct Post</title>
+        <link rel="alternate" href="about"/>
+      </entry>
+    </feed>
+    """
+    let parsed = try FeedParser.parse(Data(xmlBaseAtom.utf8), url: URL(string: "https://example.com/atom.xml"))
+    check(parsed.items.count == 2, "xml:base atom item count: \(parsed.items.count)")
+    if parsed.items.count == 2 {
+        check(parsed.items[0].link?.absoluteString == "https://example.com/blog/2026/post-1",
+              "xml:base nested entry link: \(String(describing: parsed.items[0].link))")
+        check(parsed.items[1].link?.absoluteString == "https://example.com/blog/about",
+              "xml:base inherited feed link: \(String(describing: parsed.items[1].link))")
+    }
+} catch {
+    check(false, "xml:base atom threw: \(error)")
+}
+
+// Off-domain RSS without xml:base still resolves relative item links against channel <link>
+do {
+    let offDomainRSS = """
+    <?xml version="1.0" encoding="utf-8"?>
+    <rss version="2.0"><channel>
+      <title>Off Domain</title>
+      <link>https://site.example/</link>
+      <item><title>Post</title><link>/2026/post</link></item>
+    </channel></rss>
+    """
+    let parsed = try FeedParser.parse(Data(offDomainRSS.utf8), url: URL(string: "https://feeds.feedburner.example/offdomain"))
+    check(parsed.items.first?.link?.absoluteString == "https://site.example/2026/post",
+          "off-domain rss relative link: \(String(describing: parsed.items.first?.link))")
+} catch {
+    check(false, "off-domain rss threw: \(error)")
+}
+
+// Malformed JSON Feed entry (numeric title, bogus item, wrong-typed arrays) does not hide valid entries
+do {
+    let mixedJSON = """
+    {
+      "version": "https://jsonfeed.org/version/1.1",
+      "title": "Mixed",
+      "items": [
+        {"id": "1", "title": 2026, "url": "https://json.example/2026"},
+        "completely-broken-entry",
+        {"id": "2", "title": "Bad arrays", "authors": "not-an-array", "attachments": 99},
+        {"id": "3", "title": "Valid entry", "url": "https://json.example/valid"}
+      ]
+    }
+    """
+    let parsed = try FeedParser.parse(Data(mixedJSON.utf8), url: URL(string: "https://json.example/feed.json"))
+    check(parsed.items.count == 3, "malformed json entry skipped cleanly: \(parsed.items.count)")
+    check(parsed.items.map(\.title) == ["2026", "Bad arrays", "Valid entry"],
+          "malformed json titles preserved: \(parsed.items.map(\.title))")
+} catch {
+    check(false, "mixed json feed threw: \(error)")
+}
+
+// Unrelated XML containing a nested <channel> element is rejected as not a feed
+do {
+    let catalogXML = """
+    <?xml version="1.0" encoding="utf-8"?>
+    <catalog>
+      <channel><title>Not RSS</title></channel>
+    </catalog>
+    """
+    _ = try FeedParser.parse(Data(catalogXML.utf8), url: URL(string: "https://catalog.example/data.xml"))
+    check(false, "unrelated XML with nested <channel> should throw notAFeed")
+} catch let error as FeedError {
+    check(error == .notAFeed, "unrelated XML threw expected notAFeed: \(error)")
+} catch {
+    check(false, "unrelated XML threw unexpected error: \(error)")
+}
+
+// Fallback discovery preserves explicit nonstandard ports
+do {
+    let portRSS = Data("""
+    <?xml version="1.0" encoding="utf-8"?>
+    <rss version="2.0"><channel>
+      <title>Local Port Blog</title>
+      <item><title>Hello Port</title><link>/post</link></item>
+    </channel></rss>
+    """.utf8)
+    let pageHTML = Data("<html><head><title>Local</title></head><body>Hi</body></html>".utf8)
+    let found = try await FeedDiscovery.discover("http://localhost:8080/blog") { url in
+        if url.absoluteString == "http://localhost:8080/blog" {
+            return (pageHTML, url)
+        }
+        if url.absoluteString == "http://localhost:8080/feed" {
+            return (portRSS, url)
+        }
+        throw FeedError.http(404)
+    }
+    check(found.first?.url.absoluteString == "http://localhost:8080/feed",
+          "discovery preserves explicit port: \(found.map(\.url.absoluteString))")
+    let parsed = try FeedParser.parse(portRSS, url: URL(string: "http://localhost:8080/feed"))
+    check(parsed.siteURL?.absoluteString == "http://localhost:8080/",
+          "siteURL fallback preserves explicit port: \(String(describing: parsed.siteURL))")
+    check(parsed.items.first?.link?.absoluteString == "http://localhost:8080/post",
+          "relative item link preserves explicit port: \(String(describing: parsed.items.first?.link))")
+} catch {
+    check(false, "explicit port discovery threw: \(error)")
+}
+
 print("\(checks - failures)/\(checks) checks passed")
 exit(failures == 0 ? 0 : 1)

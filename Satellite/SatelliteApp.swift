@@ -56,6 +56,15 @@ struct RootView: View {
                 case .addSource: AddSourceView()
                 case .importFeeds: ImportView()
                 case .discover: CuratedFeedsView(inSheet: true)
+                case .saved:
+                    NavigationStack {
+                        SavedView()
+                            .toolbar {
+                                ToolbarItem(placement: .confirmationAction) {
+                                    Button("Done") { self.sheet = nil }
+                                }
+                            }
+                    }
                 }
             }
             .sheet(item: $importFile) { ImportView(file: $0.url) }
