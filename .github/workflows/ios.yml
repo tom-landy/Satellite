@@ -82,9 +82,9 @@ jobs:
           print((pro or phones)[-1]["udid"])')
           echo "Using $UDID"
           xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryLevel 100 --cellularBars 4
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularMode active --cellularBars 4
           xcrun simctl install "$UDID" build/Debug-iphonesimulator/Satellite.app
-          mkdir -p docs/screenshots
+          mkdir -p docs/screenshots build/screenshots-full
           cd docs/screenshots
           shoot() {
             xcrun simctl terminate "$UDID" com.warhound.satellite 2>/dev/null || true
@@ -92,22 +92,27 @@ jobs:
             sleep 6
             xcrun simctl io "$UDID" screenshot "$NAME.png"
           }
-          NAME=1-reader shoot -appearance dark
-          NAME=2-reader-light shoot -appearance light
-          NAME=3-code shoot -demoIndex 3 -appearance dark
-          NAME=4-caught-up shoot -demoEnd YES -appearance dark
-          NAME=5-sources shoot -demoSheet sources -appearance dark
+          NAME=1-reader shoot -appearance dark -accentTheme blue -readerTypeface system
+          NAME=2-reader-light shoot -appearance light -accentTheme blue -readerTypeface system
+          NAME=3-code shoot -demoIndex 3 -appearance dark -accentTheme blue -readerTypeface system
+          NAME=4-caught-up shoot -demoEnd YES -appearance dark -accentTheme blue
+          NAME=5-sources shoot -demoSheet sources -appearance dark -accentTheme blue
           NAME=6-settings shoot -demoSheet settings -appearance light -accentTheme teal
           NAME=7-serif-violet shoot -demoIndex 1 -readerTypeface serif -accentTheme violet -appearance light
-          NAME=8-welcome shoot -demoWelcome YES -appearance system
-          NAME=9-add shoot -demoSheet addSource -appearance dark
-          NAME=10-list shoot -demoSheet articles -appearance dark
+          NAME=8-welcome shoot -demoWelcome YES -appearance system -accentTheme blue
+          NAME=9-add shoot -demoSheet addSource -appearance dark -accentTheme blue
+          NAME=10-list shoot -demoSheet articles -appearance dark -accentTheme blue
           NAME=11-list-light shoot -demoSheet articles -appearance light -accentTheme orange
-          NAME=12-yesterday shoot -demoScope yesterday -demoIndex 1 -appearance dark
+          NAME=12-yesterday shoot -demoScope yesterday -demoIndex 1 -appearance dark -accentTheme blue
+          NAME=13-discover shoot -demoSheet discover -appearance dark -accentTheme blue
+          NAME=14-discover-light shoot -demoSheet discover -appearance light -accentTheme blue
+          NAME=15-settings-dark shoot -demoSheet settings -appearance dark -accentTheme blue
           xcrun simctl terminate "$UDID" com.warhound.satellite || true
           xcrun simctl launch "$UDID" com.warhound.satellite -appearanceChosen YES
           sleep 5
           xcrun simctl io "$UDID" screenshot 0-empty.png
+          cp *.png ../../build/screenshots-full/
+          file ../../build/screenshots-full/*.png
           sips --resampleWidth 590 *.png >/dev/null
       - name: Upload screenshots
         if: github.event_name == 'workflow_dispatch' && inputs.screenshots
@@ -115,6 +120,12 @@ jobs:
         with:
           name: screenshots
           path: docs/screenshots
+      - name: Upload full-resolution screenshots
+        if: github.event_name == 'workflow_dispatch' && inputs.screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-full
+          path: build/screenshots-full
       - name: Commit screenshots
         if: github.event_name == 'workflow_dispatch' && inputs.screenshots
         run: |
