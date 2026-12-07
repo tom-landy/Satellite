@@ -92,15 +92,16 @@ optional StoreKit 2 Tip Jar and zero data collection.
 
 ### 1. Create the 4 Tip Jar In-App Purchases (App Store Connect → Satellite → In-App Purchases)
 
-Create four **Consumable** products with these exact Product IDs (and attach all four to the 1.0
+Create four **Consumable** products with these exact Product IDs (`tips`, plural: the earlier
+`com.warhound.satellite.tip.*` IDs are burned, since Apple never lets a product ID be reused, even after deleting it) (and attach all four to the 1.0
 App Store version submission):
 
 | Product ID | Reference Name | Price (UK) |
 |---|---|---|
-| `com.warhound.satellite.tip.coffee` | Coffee | £2.99 |
-| `com.warhound.satellite.tip.sandwich` | Sandwich | £4.99 |
-| `com.warhound.satellite.tip.lunch` | Lunch | £10.99 |
-| `com.warhound.satellite.tip.dinner` | Dinner | £99.99 |
+| `com.warhound.satellite.tips.coffee` | Coffee | £2.99 |
+| `com.warhound.satellite.tips.sandwich` | Sandwich | £4.99 |
+| `com.warhound.satellite.tips.lunch` | Lunch | £10.99 |
+| `com.warhound.satellite.tips.dinner` | Dinner | £99.99 |
 
 For each product, add an English localization (e.g. Display Name **Coffee**, Description
 *Optional tip to support Satellite's development*) and attach a screenshot of Settings → Support

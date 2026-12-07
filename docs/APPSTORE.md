@@ -118,10 +118,10 @@ Localisation for each tip (English U.K.; display name 35 max, description 55 max
 
 | Product ID | Reference name | Price | Display name | Description |
 |---|---|---|---|---|
-| `com.warhound.satellite.tip.coffee` | Tip – Coffee | £2.99 | Coffee | A coffee for the developer. Thank you! |
-| `com.warhound.satellite.tip.sandwich` | Tip – Sandwich | £4.99 | Sandwich | A sandwich to keep Satellite going. |
-| `com.warhound.satellite.tip.lunch` | Tip – Lunch | £10.99 | Lunch | A proper lunch. Helps fund new features. |
-| `com.warhound.satellite.tip.dinner` | Tip – Dinner | £99.99 | Dinner | A big thank-you that keeps Satellite free. |
+| `com.warhound.satellite.tips.coffee` | Tip – Coffee | £2.99 | Coffee | A coffee for the developer. Thank you! |
+| `com.warhound.satellite.tips.sandwich` | Tip – Sandwich | £4.99 | Sandwich | A sandwich to keep Satellite going. |
+| `com.warhound.satellite.tips.lunch` | Tip – Lunch | £10.99 | Lunch | A proper lunch. Helps fund new features. |
+| `com.warhound.satellite.tips.dinner` | Tip – Dinner | £99.99 | Dinner | A big thank-you that keeps Satellite free. |
 
 **Review notes** (each tip's App Review section):
 > An optional tip that supports the developer. It unlocks no content or features. Found in Settings → Support Satellite.
