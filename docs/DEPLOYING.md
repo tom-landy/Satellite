@@ -100,7 +100,7 @@ App Store version submission):
 |---|---|---|
 | `com.warhound.satellite.tips.coffee` | Coffee | £2.99 |
 | `com.warhound.satellite.tips.sandwich` | Sandwich | £4.99 |
-| `com.warhound.satellite.tips.lunch` | Lunch | £10.99 |
+| `com.warhound.satellite.tips.lunch` | Lunch | £9.99 |
 | `com.warhound.satellite.tips.dinner` | Dinner | £99.99 |
 
 For each product, add an English localization (e.g. Display Name **Coffee**, Description

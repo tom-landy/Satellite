@@ -120,7 +120,7 @@ Localisation for each tip (English U.K.; display name 35 max, description 55 max
 |---|---|---|---|---|
 | `com.warhound.satellite.tips.coffee` | Tip – Coffee | £2.99 | Coffee | A coffee for the developer. Thank you! |
 | `com.warhound.satellite.tips.sandwich` | Tip – Sandwich | £4.99 | Sandwich | A sandwich to keep Satellite going. |
-| `com.warhound.satellite.tips.lunch` | Tip – Lunch | £10.99 | Lunch | A proper lunch. Helps fund new features. |
+| `com.warhound.satellite.tips.lunch` | Tip – Lunch | £9.99 | Lunch | A proper lunch. Helps fund new features. |
 | `com.warhound.satellite.tips.dinner` | Tip – Dinner | £99.99 | Dinner | A big thank-you that keeps Satellite free. |
 
 **Review notes** (each tip's App Review section):
@@ -129,7 +129,7 @@ Localisation for each tip (English U.K.; display name 35 max, description 55 max
 **Review screenshot** (each tip): a screenshot of Settings → Support Satellite showing the four tips.
 Any iPhone screenshot size is accepted; the same image works for all four.
 
-The Dinner tip at £99.99 is a very big jump from £10.99. Apple allows it, but tip jars usually top
+The Dinner tip at £99.99 is a very big jump from £9.99. Apple allows it, but tip jars usually top
 out at £20–£50, and a £99.99 button can look like a mistake to reviewers and users. Worth considering
 £24.99.
 
