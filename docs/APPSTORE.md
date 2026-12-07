@@ -129,6 +129,19 @@ Localisation for each tip (English U.K.; display name 35 max, description 55 max
 **Review screenshot** (each tip): a screenshot of Settings → Support Satellite showing the four tips.
 Any iPhone screenshot size is accepted; the same image works for all four.
 
+Tips don't load in TestFlight until the products exist (with this screenshot), the Paid Apps
+Agreement is active and the build has the `tips.` IDs. So take the screenshot in the simulator, where
+`Config/Satellite.storekit` supplies the four tips locally:
+
+1. Open `Satellite.xcodeproj`. Product → Scheme → Edit Scheme → **Run** → **Options** →
+   **StoreKit Configuration** → choose `Satellite.storekit` (in the Config folder). Close.
+2. Pick an iPhone simulator, ⌘R. Add a starter feed if it asks, then gear → **Support Satellite**
+   section, scrolled so all four tips and their prices show.
+3. Simulator → **File → Save Screen** (⌘S). Upload that PNG as the review screenshot on each tip.
+
+The StoreKit file only affects runs from Xcode. TestFlight and App Store builds ignore it and ask
+Apple for the real products.
+
 The Dinner tip at £99.99 is a very big jump from £9.99. Apple allows it, but tip jars usually top
 out at £20–£50, and a £99.99 button can look like a mistake to reviewers and users. Worth considering
 £24.99.

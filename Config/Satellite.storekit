@@ -1,0 +1,77 @@
+{
+  "identifier": "D5421ECF-5B1B-50E6-A4CF-EE0836FD7633",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "2.99",
+      "familyShareable": false,
+      "internalID": "6700000000",
+      "localizations": [
+        {
+          "description": "A coffee for the developer. Thank you!",
+          "displayName": "Coffee",
+          "locale": "en_GB"
+        }
+      ],
+      "productID": "com.warhound.satellite.tips.coffee",
+      "referenceName": "Tip – Coffee",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "4.99",
+      "familyShareable": false,
+      "internalID": "6700000001",
+      "localizations": [
+        {
+          "description": "A sandwich to keep Satellite going.",
+          "displayName": "Sandwich",
+          "locale": "en_GB"
+        }
+      ],
+      "productID": "com.warhound.satellite.tips.sandwich",
+      "referenceName": "Tip – Sandwich",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "9.99",
+      "familyShareable": false,
+      "internalID": "6700000002",
+      "localizations": [
+        {
+          "description": "A proper lunch. Helps fund new features.",
+          "displayName": "Lunch",
+          "locale": "en_GB"
+        }
+      ],
+      "productID": "com.warhound.satellite.tips.lunch",
+      "referenceName": "Tip – Lunch",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "99.99",
+      "familyShareable": false,
+      "internalID": "6700000003",
+      "localizations": [
+        {
+          "description": "A big thank-you that keeps Satellite free.",
+          "displayName": "Dinner",
+          "locale": "en_GB"
+        }
+      ],
+      "productID": "com.warhound.satellite.tips.dinner",
+      "referenceName": "Tip – Dinner",
+      "type": "Consumable"
+    }
+  ],
+  "settings": {
+    "_applicationInternalID": "",
+    "_developerTeamID": "NL3QDK93K4",
+    "_locale": "en_GB",
+    "_storefront": "GBR"
+  },
+  "subscriptionGroups": [],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}
