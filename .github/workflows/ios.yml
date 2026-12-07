@@ -109,7 +109,15 @@ jobs:
           xcrun simctl launch "$UDID" com.warhound.satellite -appearanceChosen YES
           sleep 5
           xcrun simctl io "$UDID" screenshot 0-empty.png
+          # Keep full-size copies (App Store and App Review need them) before shrinking for the repo.
+          mkdir -p "$GITHUB_WORKSPACE/screenshots-full" && cp *.png "$GITHUB_WORKSPACE/screenshots-full/"
           sips --resampleWidth 590 *.png >/dev/null
+      - name: Upload full-size screenshots
+        if: github.event_name == 'workflow_dispatch' && inputs.screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-full-size
+          path: screenshots-full
       - name: Upload screenshots
         if: github.event_name == 'workflow_dispatch' && inputs.screenshots
         uses: actions/upload-artifact@v4
