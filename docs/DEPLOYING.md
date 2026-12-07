@@ -8,7 +8,7 @@ secrets to manage), or **GitHub Actions** (one click once secrets are set).
 
 The same as Orbit (Orbit's docs/DEPLOYING.md has the full walkthrough and troubleshooting):
 
-1. GitHub Desktop → clone `tom-landy/Satellite`, branch `claude/focused-volta-9s1swz`.
+1. GitHub Desktop → clone `tom-landy/Satellite`, branch `review/hardening-fixes`.
 2. Open `Satellite.xcodeproj`, select the **Satellite** target → Signing & Capabilities → Team.
    The project already carries Orbit's team (`NL3QDK93K4`); pick it if Xcode asks.
 3. Plug the phone in, choose it as the run destination, ⌘R.
@@ -35,7 +35,7 @@ zero third-party packages, `ITSAppUsesNonExemptEncryption = false`, privacy mani
 3. **Configure the workflow**:
    - **General**: Project `Satellite.xcodeproj` · Scheme **Satellite**.
    - **Environment**: **Latest Release (Xcode 26 or later)** and latest macOS.
-   - **Start Conditions**: trigger on push to your release branch (`claude/focused-volta-9s1swz`,
+   - **Start Conditions**: trigger on push to your release branch (`review/hardening-fixes`,
      or `main` if renamed), **or** leave automatic triggers off and click **Start Build** manually
      while multiple agents are pushing.
    - **Actions**: **Archive – iOS** · Scheme **Satellite** · Deployment Preparation:
@@ -110,7 +110,7 @@ Satellite for App Review.
 
 - **Xcode Cloud Archive action:** under **Manage Workflows → Default → Archive – iOS**, set
   **Deployment Preparation** to **TestFlight and App Store**.
-- **Privacy Policy URL:** `https://github.com/tom-landy/Satellite/blob/claude/focused-volta-9s1swz/PRIVACY.md`
+- **Privacy Policy URL:** `https://github.com/tom-landy/Satellite/blob/review/hardening-fixes/PRIVACY.md`
   (or any hosted copy of `PRIVACY.md`).
 - **App Privacy:** answer **Data Not Collected** (matches `Satellite/PrivacyInfo.xcprivacy`).
 - **App Review Notes** (copy-paste):

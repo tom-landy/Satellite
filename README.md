@@ -2,7 +2,7 @@
 
 By Warhound. Orbit's sibling: a feed reader for iPhone. SwiftUI and SwiftData, iOS 17+, needs Xcode 16 or later (Xcode 26+ for App Store Connect / TestFlight).
 
-This repository (`tom-landy/Satellite`, built from the `review/hardening-fixes` core branch and tracked on `claude/focused-volta-9s1swz`) is the active core codebase for Satellite, deployed automatically to TestFlight via Xcode Cloud.
+This repository (`tom-landy/Satellite`, branch `review/hardening-fixes`, the real app branch) is the active core codebase for Satellite, deployed automatically to TestFlight via Xcode Cloud.
 
 Screenshots appear in `docs/screenshots` after running Actions → iOS build → Run workflow with screenshots ticked.
 

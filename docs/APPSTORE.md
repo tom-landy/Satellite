@@ -1,0 +1,193 @@
+# Satellite: App Store pack
+
+Everything to paste into App Store Connect for Satellite 1.0 (iPhone only, free, optional Tip
+Jar). Same layout as Orbit's pack. Bracketed items are yours to fill in. Character counts are
+checked against Apple's limits.
+
+---
+
+## 1. App information (App Store Connect → Satellite → App Information)
+
+| Field | Value |
+|---|---|
+| Name (30 max) | **Satellite - RSS Reader** (22), already set. The Home Screen says Satellite |
+| Subtitle (30 max) | **Your feeds, one page at a time** (30) |
+| Primary category | **News** |
+| Secondary category | **Productivity** |
+| Content rights | No third-party content is bundled; the user chooses every feed |
+| Copyright | `2026 Warhound` |
+
+Other subtitles considered: "Calm reading, one swipe each" (28), "The web you choose, in pages" (28).
+
+---
+
+## 2. Version text (App Store Connect → Satellite → iOS App 1.0)
+
+**Promotional text** (170 max; can change any time without a new build) · 156
+
+> Follow the sites you love and read them one clean page at a time. Swipe for the next article,
+> back to reread. Free, with no account, no ads and no tracking.
+
+**Description** (4,000 max) · about 1,600
+
+> Satellite is a feed reader that gives every article the whole screen. Follow the sites you love,
+> then read what's new one clean page at a time: swipe for the next article, swipe back to reread.
+>
+> ONE SCREEN, ONE ARTICLE
+> • Opens on your newest unread article, full screen, with nothing else competing for attention
+> • Swipe left for the next, right to go back. "3 to go" tells you how many are left
+> • Unread, or just Today, Yesterday or This Week: tap the title to choose
+> • A one-line list of everything, with search, when you want an overview
+>
+> PAGES THAT ARE NICE TO READ
+> • Clean text in San Francisco or New York, at the size you like
+> • Feeds that only send a summary? Load the full article, cleaned up on your iPhone
+> • Videos become simple cards; tap any picture to zoom
+> • Save articles to read again, share them or open them in Safari
+>
+> FOLLOW ANYTHING
+> • Start in one tap with hand-picked feeds: news, tech, Apple, developers, science, comics
+> • Or paste any site's address and Satellite finds its feed
+> • Works with RSS, Atom and JSON Feed
+> • Import and export OPML to move from another reader
+> • Your sites as a grid of icons with unread counts
+>
+> QUIET AND QUICK
+> • Checks for new articles in the background
+> • Sites that haven't changed cost almost nothing to check
+> • Light and dark mode, ten colour themes and matching app icons
+>
+> YOURS
+> • No account, no ads, no tracking, no data collected
+> • Everything stays on your iPhone. Satellite talks only to the sites you follow
+> • Free, with every feature included. An optional tip jar supports independent development
+>
+> From Warhound, the makers of Orbit.
+
+**Keywords** (100 max, comma separated, no spaces after commas) · 98
+
+> feed,atom,json,opml,news,blog,articles,aggregator,headlines,full text,read later,websites,magazine
+
+Words already in the name and subtitle (satellite, rss, reader, feeds, page) count automatically,
+so they're left out. No competitor names: Apple rejects other apps' trademarks in keywords
+(guideline 2.3.7).
+
+**What's New**: not shown for a first release. From 1.1 on, two or three plain lines on what changed.
+
+**Support URL**: `https://github.com/tom-landy/Satellite/issues` (public repository, matches
+PRIVACY.md's contact line) or [your own page or email link]
+**Marketing URL** (optional): leave blank
+
+---
+
+## 3. Privacy
+
+**Privacy Policy URL**:
+`https://github.com/tom-landy/Satellite/blob/review/hardening-fixes/PRIVACY.md`
+
+Use the app branch, so edits to `PRIVACY.md` show up. (The old `claude/focused-volta-9s1swz`
+link still works but is a frozen copy.) If the branch is ever renamed or deleted, this link
+breaks: move it to a branch that will last (`main`) or a hosted page first.
+
+**App Privacy questionnaire** (App Privacy → Get Started):
+"Do you or your third-party partners collect data from this app?" → **No, we do not collect data
+from this app.** The store then shows **Data Not Collected**. Tips go through Apple's StoreKit, which
+doesn't count as you collecting data. The in-app privacy manifest says the same.
+
+---
+
+## 4. Age rating
+
+Satellite opens any feed and any web page the user chooses, which Apple can't review. When the
+questionnaire asks about **unrestricted web access**, answer **Yes**. Every other content question
+is **None**. Readers and browsers usually land in the top age band because of that one answer.
+Accept the rating it calculates. I'm not certain which band Apple's current questionnaire gives,
+and it is not a choice to argue with.
+
+---
+
+## 5. Pricing and the Tip Jar
+
+- **Price**: Free (Pricing and Availability), all territories.
+- **In-App Purchases**: the four consumable tips in `docs/DEPLOYING.md` (Coffee, Sandwich, Lunch,
+  Dinner). Each needs a display name, a description, a review screenshot of Settings → Support
+  Satellite, and must be **added to the 1.0 version** before you submit, or review sees none of them.
+
+Suggested localisations (display name 30 max, description 45 max):
+
+| Product | Display name | Description |
+|---|---|---|
+| Coffee | Coffee | A small tip to say thanks |
+| Sandwich | Sandwich | A tip towards Satellite's development |
+| Lunch | Lunch | A generous tip for new features |
+| Dinner | Dinner | A big thank-you to Warhound |
+
+The Dinner tip at £99.99 is a very big jump from £10.99. Apple allows it, but tip jars usually top
+out at £20–£50, and a £99.99 button can look like a mistake to reviewers and users. Worth considering
+£24.99.
+
+---
+
+## 6. Screenshots
+
+The app is iPhone only, so only iPhone screenshots are needed. Upload the largest size and App
+Store Connect scales it for smaller phones:
+
+| Display | Size (portrait) | Simulator |
+|---|---|---|
+| iPhone 6.9" | 1320 × 2868 | iPhone 17 Pro Max (or the newest Pro Max) |
+
+How:
+1. Xcode → scheme **Satellite** → the simulator above.
+2. Product → Scheme → Edit Scheme → Run → Arguments → tick `-demo` (sample articles, so none of
+   your own feeds appear). Useful extras: `-demoSheet articles`, `-demoSheet sources`, `-demoSheet settings`,
+   `-demoEnd YES`, `-readerTypeface serif`, `-accentTheme violet`, `-appearance light`.
+3. ⌘R, then in the simulator **File → Save Screen** (⌘S). Full-resolution PNGs land on the Desktop.
+4. Five screens tell the story, in this order:
+   1. The reader, dark (`-demo`): "One article, the whole screen"
+   2. The reader in light with New York (`-appearance light -readerTypeface serif`)
+   3. The one-line list (`-demoSheet articles`): "Everything new, at a glance"
+   4. Sources grid (`-demoSheet sources`): "Follow any site in one tap"
+   5. Settings with themes (`-demoSheet settings`): "Ten colours, matching icons"
+5. **Untick `-demo` afterwards** so device builds use your real library.
+
+The GitHub screenshot workflow uses a smaller phone and shrinks the images, so its output isn't
+App Store size. Say if you want it to also save 1320 × 2868 copies.
+
+---
+
+## 7. Notes for App Review (App Review Information → Notes)
+
+> Satellite is an on-device RSS, Atom and JSON Feed reader. There are no accounts, servers or
+> tracking, and no sign-in is needed.
+>
+> To try it: on first launch choose an appearance, then tap "Browse Starter Feeds" and follow one
+> or two feeds. Articles appear in the reader: swipe left for the next, right to go back. Tap the
+> list button (top right) for a one-line list with search. "Import from Another App" (on the
+> first screen, or in Sources) accepts OPML subscription files.
+>
+> Background fetch refreshes the user's feeds so new articles are ready when the app opens.
+>
+> NSAllowsArbitraryLoads is enabled because feeds, images and favicons come from thousands of
+> independent websites, many still served over plain HTTP. Satellite only loads the sites the
+> user chooses.
+>
+> All features are free. Settings → Support Satellite offers four optional consumable tips; they
+> unlock nothing.
+
+Contact details: [your name, phone, email]. Sign-in required: **No**.
+
+---
+
+## 8. Before pressing Submit for Review
+
+- [ ] A 1.0 TestFlight build installed and used on a real iPhone
+- [ ] Subtitle, promotional text, description, keywords, support URL filled in
+- [ ] Privacy Policy URL points at the app branch and opens in a private browser window
+- [ ] App Privacy → Data Not Collected, **published**
+- [ ] Age rating questionnaire done
+- [ ] Price: Free
+- [ ] Four tip products created, each with a review screenshot, **attached to version 1.0**
+- [ ] iPhone 6.9" screenshots uploaded (3 minimum, 5 suggested)
+- [ ] Build selected under the version
+- [ ] Review notes and contact details pasted
