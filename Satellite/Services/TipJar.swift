@@ -13,13 +13,16 @@ final class TipJar {
         let id: String
         let title: String
         let emoji: String
+        /// Shown only in demo mode (screenshots), where StoreKit isn't asked. Real prices come from
+        /// App Store Connect; keep these in step with it.
+        let demoPrice: String
     }
 
     static let tiers: [Tier] = [
-        Tier(id: "com.warhound.satellite.tips.coffee", title: "Coffee", emoji: "☕"),
-        Tier(id: "com.warhound.satellite.tips.sandwich", title: "Sandwich", emoji: "🥪"),
-        Tier(id: "com.warhound.satellite.tips.lunch", title: "Lunch", emoji: "🍽️"),
-        Tier(id: "com.warhound.satellite.tips.dinner", title: "Dinner", emoji: "🍷"),
+        Tier(id: "com.warhound.satellite.tips.coffee", title: "Coffee", emoji: "☕", demoPrice: "£2.99"),
+        Tier(id: "com.warhound.satellite.tips.sandwich", title: "Sandwich", emoji: "🥪", demoPrice: "£4.99"),
+        Tier(id: "com.warhound.satellite.tips.lunch", title: "Lunch", emoji: "🍽️", demoPrice: "£9.99"),
+        Tier(id: "com.warhound.satellite.tips.dinner", title: "Dinner", emoji: "🍷", demoPrice: "£99.99"),
     ]
 
     private(set) var products: [Product] = []

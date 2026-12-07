@@ -1,5 +1,5 @@
 {
-  "identifier": "D5421ECF-5B1B-50E6-A4CF-EE0836FD7633",
+  "identifier": "5A7E5C01",
   "nonRenewingSubscriptions": [],
   "products": [
     {
@@ -64,10 +64,11 @@
     }
   ],
   "settings": {
-    "_applicationInternalID": "",
     "_developerTeamID": "NL3QDK93K4",
+    "_failTransactionsEnabled": false,
     "_locale": "en_GB",
-    "_storefront": "GBR"
+    "_storefront": "GBR",
+    "_storeKitErrors": []
   },
   "subscriptionGroups": [],
   "version": {

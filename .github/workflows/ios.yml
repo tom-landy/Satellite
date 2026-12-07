@@ -104,6 +104,7 @@ jobs:
           NAME=10-list shoot -demoSheet articles -appearance dark
           NAME=11-list-light shoot -demoSheet articles -appearance light -accentTheme orange
           NAME=12-yesterday shoot -demoScope yesterday -demoIndex 1 -appearance dark
+          NAME=13-tips shoot -demoSheet settings -demoScrollTips YES -appearance light
           xcrun simctl terminate "$UDID" com.warhound.satellite || true
           xcrun simctl launch "$UDID" com.warhound.satellite -appearanceChosen YES
           sleep 5

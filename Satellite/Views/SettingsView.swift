@@ -19,6 +19,7 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
+          ScrollViewReader { proxy in
             Form {
                 Section {
                     LogoView(theme: theme)
@@ -89,9 +90,18 @@ struct SettingsView: View {
                 }
 
                 TipJarSection()
+                    .id("tips")
 
                 Section("About") {
                     LabeledContent("Version", value: Self.version)
+                }
+            }
+            .onAppear {
+                // Screenshots: -demoScrollTips YES opens Settings at Support Satellite.
+                if DemoData.isActive && UserDefaults.standard.bool(forKey: "demoScrollTips") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                        proxy.scrollTo("tips", anchor: .center)
+                    }
                 }
             }
             .navigationTitle("Settings")
@@ -103,6 +113,7 @@ struct SettingsView: View {
             }
             .onChange(of: theme) { _, new in new.applyIcon(matchIcon) }
             .onChange(of: matchIcon) { _, new in theme.applyIcon(new) }
+          }
         }
     }
 
@@ -203,6 +214,12 @@ private struct TipJarSection: View {
                     Text("Loading tip options…")
                         .foregroundStyle(.secondary)
                 }
+            } else if tipJar.products.isEmpty && DemoData.isActive {
+                // Screenshots and App Review's tip screenshot: the real rows, with the prices set in
+                // App Store Connect, without asking StoreKit.
+                ForEach(TipJar.tiers) { tier in
+                    TipRow(emoji: tier.emoji, title: tier.title, price: tier.demoPrice, isPurchasing: false)
+                }
             } else if tipJar.products.isEmpty {
                 HStack {
                     Text("Tips aren't available right now.")
@@ -218,24 +235,8 @@ private struct TipJarSection: View {
                     Button {
                         Task { await tipJar.purchase(product) }
                     } label: {
-                        HStack(spacing: 12) {
-                            Text(tier?.emoji ?? "☕")
-                                .font(.body)
-                                .frame(width: 24)
-                            Text(tier?.title ?? product.displayName)
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            if tipJar.purchasingID == product.id {
-                                ProgressView()
-                            } else {
-                                Text(product.displayPrice)
-                                    .font(.subheadline.weight(.semibold).monospacedDigit())
-                                    .foregroundStyle(AccentTheme.onColor)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 5)
-                                    .background(theme.color, in: Capsule())
-                            }
-                        }
+                        TipRow(emoji: tier?.emoji ?? "☕", title: tier?.title ?? product.displayName,
+                               price: product.displayPrice, isPurchasing: tipJar.purchasingID == product.id)
                     }
                     .disabled(tipJar.purchasingID != nil)
                 }
@@ -251,6 +252,36 @@ private struct TipJarSection: View {
             set: { if !$0 { tipJar.errorMessage = nil } }
         )) {
             Button("OK", role: .cancel) {}
+        }
+    }
+}
+
+/// One tip: emoji, name, and the price in a pill of the theme colour.
+private struct TipRow: View {
+    let emoji: String
+    let title: String
+    let price: String
+    let isPurchasing: Bool
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(emoji)
+                .font(.body)
+                .frame(width: 24)
+            Text(title)
+                .foregroundStyle(.primary)
+            Spacer()
+            if isPurchasing {
+                ProgressView()
+            } else {
+                Text(price)
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(AccentTheme.onColor)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
+                    .background(theme.color, in: Capsule())
+            }
         }
     }
 }
