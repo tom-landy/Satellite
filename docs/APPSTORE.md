@@ -96,13 +96,37 @@ doesn't count as you collecting data. The in-app privacy manifest says the same.
 
 ---
 
-## 4. Age rating
+## 4. Age rating (App Information → Age Rating → Edit)
 
-Satellite opens any feed and any web page the user chooses, which Apple can't review. When the
-questionnaire asks about **unrestricted web access**, answer **Yes**. Every other content question
-is **None**. Readers and browsers usually land in the top age band because of that one answer.
-Accept the rating it calculates. I'm not certain which band Apple's current questionnaire gives,
-and it is not a choice to argue with.
+Apple's 2025–26 questionnaire (bands 4+, 9+, 13+, 16+, 18+). Answer every section fresh: Social Media
+(required since September 2026) and Shared Location / Dating and Relationships (from 16 November 2026)
+must be answered before submitting.
+
+| Section | Question | Answer |
+|---|---|---|
+| In-App Controls | Parental Controls | No |
+| | Age Assurance | No |
+| Capabilities | **Unrestricted Web Access** | **Yes**: any site's articles, links open in-app in Safari |
+| | User-Generated Content | No |
+| | Social Media (and "disabled for under 13") | No |
+| | Messaging and Chat | No |
+| | Shared Location | No |
+| | Advertising | No (the tip jar isn't advertising) |
+| Mature Themes | all | None |
+| Medical or Wellness | all | None |
+| Sexuality or Nudity | all | None |
+| Violence | all | None |
+| Chance-Based Activities | Gambling, Simulated Gambling, Contests, Loot Boxes | No |
+| | Age Suitability URL | leave blank |
+
+**Result: 16+**, from Unrestricted Web Access ("users can navigate to any webpage within the app or
+freely browse the web"). Answering No would give 4+, but App Review checks this and rejects ratings
+that look too low. Don't tick Made for Kids (only offered at 4+/9+, and permanent once approved) and
+don't override the calculated rating.
+
+Sources: [Age ratings reference](https://developer.apple.com/help/app-store-connect/reference/age-ratings),
+[Set an app age rating](https://developer.apple.com/help/app-store-connect/manage-app-information/set-an-app-age-rating),
+[New descriptors, Nov 2026](https://developer.apple.com/news/?id=yxkh08us).
 
 ---
 
